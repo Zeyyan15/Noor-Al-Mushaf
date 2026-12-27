@@ -1,0 +1,25 @@
+{
+  "name": "fatiha_with_mistakes",
+  "description": "DEVELOPMENT/TEST ONLY. Al-Fatiha with a wrong word, a repeated word, a restart and a skipped word, to show UNCERTAIN handling and kept highlights. Not speech recognition.",
+  "advance_on": "voice",
+  "steps": [
+    {"recite": "1:1-1:2", "per_chunk": 1},
+    {"silence": true},
+    {"text": ["كلمة"]},
+    {"say": ["1:3:1"]},
+    {"say": ["1:3:2"]},
+    {"say": ["1:3:2"]},
+    {"silence": true},
+    {"say": ["1:4:1"]},
+    {"say": ["1:4:2"]},
+    {"silence": true},
+    {"say": ["1:4:1"]},
+    {"say": ["1:4:2"]},
+    {"say": ["1:4:3"]},
+    {"silence": true},
+    {"say": ["1:5:1"]},
+    {"say": ["1:5:3"]},
+    {"say": ["1:5:4"]},
+    {"recite": "1:6-1:7", "per_chunk": 1}
+  ]
+}

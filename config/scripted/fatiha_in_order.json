@@ -1,0 +1,8 @@
+{
+  "name": "fatiha_in_order",
+  "description": "DEVELOPMENT/TEST ONLY. Replays Al-Fatiha (1:1-1:7) word by word, one word per loud audio chunk, with a pause before each Ayah. Not speech recognition: what is actually said is ignored.",
+  "advance_on": "voice",
+  "steps": [
+    {"recite": "1:1-1:7", "per_chunk": 1, "pause_before_ayah": true}
+  ]
+}

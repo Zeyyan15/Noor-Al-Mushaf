@@ -1,0 +1,22 @@
+services:
+  db:
+    image: postgres:17.6
+    container_name: noor-al-mushaf-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-noor_db}
+      POSTGRES_USER: ${POSTGRES_USER:-noor_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-noor_dev_password}
+    ports:
+      # A11: bind to this machine only; PostgreSQL is never exposed on the network.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-noor_user} -d ${POSTGRES_DB:-noor_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:

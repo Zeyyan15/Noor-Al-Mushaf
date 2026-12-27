@@ -1,0 +1,272 @@
+/* Recitation session panel (A6). Matches the reader and microphone panels. */
+
+.recitation-panel {
+  max-width: 1200px;
+  margin: 1.5rem auto 0;
+  box-sizing: border-box;
+  width: calc(100% - 3rem);
+  padding: 1rem 1.25rem;
+  background: var(--reader-surface);
+  border: 1px solid var(--reader-border);
+  border-radius: 8px;
+}
+
+.recitation-panel h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.recitation-note,
+.recitation-hint,
+.recitation-notice,
+.recitation-latest {
+  margin: 0.25rem 0;
+  color: var(--reader-muted);
+  font-size: 0.9rem;
+}
+
+.recitation-reconnecting {
+  margin: 0.25rem 0;
+  padding: 0.3rem 0.6rem;
+  border-left: 3px solid var(--reader-muted);
+  color: var(--reader-muted);
+  font-size: 0.9rem;
+}
+
+.recitation-disclosure {
+  margin: 0.5rem 0;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--reader-error);
+  border-radius: 6px;
+  color: var(--reader-error);
+  font-weight: 600;
+}
+
+.recitation-state {
+  margin: 0.5rem 0;
+  font-weight: 600;
+}
+
+.recitation-state-recording {
+  color: var(--reader-accent);
+}
+
+.recitation-state-failed,
+.recitation-error {
+  color: var(--reader-error);
+}
+
+.recitation-error {
+  margin: 0.25rem 0 0.5rem;
+}
+
+.recitation-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+.recitation-buttons button {
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--reader-accent);
+  border-radius: 6px;
+  background: var(--reader-surface);
+  color: var(--reader-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.recitation-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0.5rem 0 0;
+  font-size: 0.9rem;
+}
+
+.recitation-counts div {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.recitation-counts dt {
+  color: var(--reader-muted);
+}
+
+.recitation-counts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.mic-check {
+  max-width: 1200px;
+  margin: 1rem auto 0;
+  width: calc(100% - 3rem);
+  box-sizing: border-box;
+}
+
+.mic-check summary {
+  cursor: pointer;
+  color: var(--reader-muted);
+  font-size: 0.9rem;
+}
+
+.mic-check .mic-panel {
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
+/* A7: scripted provider banner and the server-confirmed position. */
+.recitation-test-mode {
+  margin: 0.5rem 0;
+  padding: 0.6rem 0.8rem;
+  border: 2px dashed var(--reader-error);
+  border-radius: 6px;
+  color: var(--reader-error);
+}
+
+.recitation-test-mode strong {
+  display: block;
+  letter-spacing: 0.02em;
+}
+
+.recitation-test-mode p {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+}
+
+.recitation-position {
+  margin: 0.5rem 0;
+}
+
+.recitation-confirmed {
+  margin: 0.25rem 0;
+  font-weight: 600;
+}
+
+.recitation-status-explanation {
+  margin: 0.25rem 0;
+  color: var(--reader-muted);
+  font-size: 0.9rem;
+}
+
+/* Live details, Tajweed check and session summary. */
+.recitation-live,
+.session-summary-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0;
+}
+
+.recitation-live div,
+.session-summary-list div {
+  border-left: 3px solid var(--reader-border);
+  padding-left: 0.5rem;
+}
+
+.recitation-live dt,
+.session-summary-list dt {
+  color: var(--reader-muted);
+  font-size: 0.85rem;
+}
+
+.recitation-live dd,
+.session-summary-list dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tajweed-panel,
+.session-summary {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--reader-border);
+  border-radius: 8px;
+}
+
+.tajweed-panel h3,
+.session-summary h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+}
+
+.tajweed-note,
+.tajweed-empty,
+.tajweed-loading,
+.session-summary-test-mode {
+  color: var(--reader-muted);
+  font-size: 0.9rem;
+}
+
+.tajweed-unavailable {
+  border-left: 3px solid var(--reader-muted);
+  padding-left: 0.6rem;
+}
+
+.tajweed-error {
+  color: var(--reader-error);
+}
+
+.tajweed-results {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.tajweed-result {
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid var(--reader-border);
+  border-left-width: 4px;
+}
+
+/* Distinct from the text-level mistake underlines: a left bar, never an underline. */
+.tajweed-POSSIBLE_ISSUE {
+  border-left-color: #b45309;
+}
+
+.tajweed-NO_ISSUE_DETECTED {
+  border-left-color: var(--reader-accent);
+}
+
+.tajweed-UNCERTAIN,
+.tajweed-NOT_ASSESSED {
+  border-left-color: var(--reader-muted);
+  border-left-style: dashed;
+}
+
+.tajweed-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  font-weight: 600;
+}
+
+.tajweed-word {
+  color: var(--reader-muted);
+  font-weight: 400;
+}
+
+.tajweed-result p {
+  margin: 0.2rem 0 0;
+}
+
+.tajweed-not-assessed summary {
+  cursor: pointer;
+  color: var(--reader-muted);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.recitation-buttons button {
+  min-height: 44px;
+  min-width: 44px;
+}

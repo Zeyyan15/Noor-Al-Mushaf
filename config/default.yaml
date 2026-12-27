@@ -1,0 +1,69 @@
+app:
+  name: Noor-Al-Mushaf
+  environment: development
+  log_level: INFO
+
+reproducibility:
+  random_seed: 42
+
+audio:
+  sample_rate_hz: 16000
+  channels: 1
+  sample_format: pcm_s16le
+
+tracking:
+  passage_scope:
+    - Al-Fatiha
+    - Juz 30
+  position_indexing: zero_based_with_global_word_id
+  uncertain_position_policy: retain_last_valid_highlight
+
+database:
+  # DATABASE_URL environment variable overrides this value.
+  # 127.0.0.1, not localhost: the container is bound to IPv4 loopback only (A11), and
+  # "localhost" may try IPv6 first and wait for a timeout.
+  url: postgresql+psycopg://noor_user:noor_dev_password@127.0.0.1:5432/noor_db
+
+recitation:
+  # Implementation Phase 1, A6. Sessions and audio live in memory only (D-005).
+  provider:
+    # No recognition provider by default: session creation answers 503
+    # PROVIDER_UNAVAILABLE. For development or automated tests only, set the
+    # environment variable RECITATION_PROVIDER=scripted (A7 scripted provider,
+    # TEST MODE; refused when APP_ENV is staging or production). The temporary
+    # baseline arrives in A9 (licence review first). id and kind go together.
+    id: null
+    kind: null
+  scripted:
+    # Script replayed by the scripted provider (config/scripted/<name>.json).
+    # Overridden by RECITATION_SCRIPT. Scripts name word IDs, never Arabic text.
+    script: fatiha_in_order
+  # Budget for one provider call. D-026 allows 2.5 s p95 end to end for a
+  # 0.5 s chunk; 2.0 s leaves room for buffering, alignment and the UI.
+  provider_timeout_ms: 2000
+  limits:
+    # 1.0 s at 16 kHz: twice the normal 0.5 s chunk (8,000 samples).
+    max_chunk_samples: 16000
+    # About 60 minutes of 0.5 s chunks; far beyond Al-Fatiha or Juz 30 practice.
+    max_chunks_per_session: 7200
+    # Hard wall-clock cap on one session, pauses included.
+    max_session_age_seconds: 7200
+    # No audio, pause or resume for this long: the session expires.
+    inactivity_timeout_seconds: 600
+    # Each session holds a provider stream; a laptop-class prototype server.
+    max_concurrent_sessions: 8
+    # Ended/expired sessions are remembered (no audio) so late requests get
+    # 409 SESSION_NOT_ACTIVE rather than 404; then forgotten.
+    ended_session_retention_seconds: 600
+    max_retained_ended_sessions: 256
+  # A10: how often the server expires idle sessions on its own, so an abandoned
+  # session's provider stream is released even if no further request arrives.
+  sweep_interval_seconds: 30
+
+storage:
+  # A11 (D-038): saved progress and display preferences, opt-in only.
+  # The database URL is `database.url` above (DATABASE_URL overrides it) and is
+  # never logged. Reading and recitation work without a database.
+  retention_days: 90            # all of a user's data is deleted after 90 days without activity
+  cleanup_interval_seconds: 3600  # how often the server deletes expired data
+  connect_timeout_seconds: 3      # a missing database is reported quickly (503 STORAGE_UNAVAILABLE)

@@ -1,0 +1,2 @@
+# Install only when the ML phase begins; choose the correct PyTorch wheel for your CUDA setup.
+-e .[ml]

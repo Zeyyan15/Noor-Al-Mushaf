@@ -1,0 +1,18 @@
+{
+  "name": "fatiha_mistake_marks",
+  "description": "DEVELOPMENT/TEST ONLY (F-06). Al-Fatiha with one replaced word (1:4:1), one skipped word (1:5:2) and a restart of Ayah 6, so the reader's mistake marks can be shown. The marks still come from the real A4 aligner and tracker. Not speech recognition.",
+  "advance_on": "voice",
+  "steps": [
+    {"recite": "1:1-1:3", "per_chunk": 1},
+    {"silence": true},
+    {"text": ["قلم"]},
+    {"say": ["1:4:2"]},
+    {"say": ["1:4:3"]},
+    {"silence": true},
+    {"say": ["1:5:1"]},
+    {"say": ["1:5:3"]},
+    {"say": ["1:5:4"]},
+    {"recite": "1:6-1:6", "per_chunk": 1},
+    {"recite": "1:6-1:7", "per_chunk": 1}
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "juz30_opening",
+  "description": "DEVELOPMENT/TEST ONLY. Replays the first five Ayahs of Surah 78 (the start of Juz 30), one word per loud audio chunk. Not speech recognition.",
+  "advance_on": "voice",
+  "steps": [
+    {"recite": "78:1-78:5", "per_chunk": 1, "pause_before_ayah": true}
+  ]
+}

@@ -1,0 +1,83 @@
+"""Incremental (sliding-window) CTC inference over a stream of audio chunks.
+
+This is **incremental chunk inference**, not true streaming inference: wav2vec 2.0
+has no recurrent state to carry between calls, so for every new chunk the model is
+run again over a bounded window (``left_context_s`` of audio already heard plus the
+new chunk), and only the frames for the new audio are kept. Work per chunk is
+bounded by the window length, so it does not grow during a session, unlike
+re-running the whole recording.
+
+The frames handed on are continuous and never overlap: the stream position
+advances by ``total_samples // samples_per_frame``. When the model returns fewer
+frames than due, the missing ones are skipped (a small time gap), never invented.
+
+Used by the live provider candidate (``backend/app/services/ctc_provider.py``,
+disabled until G10) and by the offline latency benchmark. Audio is held in memory
+only; nothing is logged or written.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from ml.acoustic.ctc_vocab import VocabularyMapping, map_log_probs
+from ml.acoustic.e0_runner import CtcAcousticModel
+from ml.tracking.contracts import FramePosteriors
+
+SAMPLE_RATE_HZ = 16_000
+
+
+class WindowInferenceError(RuntimeError):
+    """The model failed or returned unusable output for a window."""
+
+
+@dataclass(frozen=True, slots=True)
+class WindowStep:
+    posteriors: FramePosteriors | None  # None when no new frame is due yet
+    window_samples: int  # length of the audio the model was run on (0 if not run)
+
+
+class SlidingWindowCtc:
+    def __init__(
+        self, model: CtcAcousticModel, mapping: VocabularyMapping, *, left_context_s: float
+    ) -> None:
+        if not left_context_s >= 0:
+            raise ValueError("left_context_s must be >= 0")
+        self._model = model
+        self._mapping = mapping
+        self._context = int(round(left_context_s * SAMPLE_RATE_HZ))
+        self.buffer = np.zeros(0, dtype=np.int16)
+        self.total_samples = 0
+        self.emitted_frames = 0
+
+    def push(self, new: np.ndarray) -> WindowStep:
+        """Add ``new`` int16 samples; run the model if a new frame is due."""
+        window = np.concatenate([self.buffer[-self._context :] if self._context else new[:0], new])
+        self.buffer = window
+        self.total_samples += int(new.size)
+        shift_ms = self._model.info.frame_shift_ms
+        expected_total = int(self.total_samples // (SAMPLE_RATE_HZ * shift_ms / 1000.0))
+        due = expected_total - self.emitted_frames
+        if due <= 0:
+            return WindowStep(None, 0)
+        try:
+            rows = np.asarray(self._model.log_probs(window.astype(np.float32) / 32768.0))
+        except Exception as exc:  # never echo audio in the error
+            raise WindowInferenceError(type(exc).__name__) from None
+        if rows.ndim != 2 or rows.shape[0] == 0 or not np.all(np.isfinite(rows)):
+            raise WindowInferenceError("unusable model output")
+        take = min(due, rows.shape[0])
+        start_ms = int(round((expected_total - take) * shift_ms))
+        try:
+            posteriors, _ = map_log_probs(
+                self._mapping, rows[-take:], frame_shift_ms=shift_ms, start_ms=start_ms
+            )
+        except Exception as exc:
+            raise WindowInferenceError(type(exc).__name__) from None
+        self.emitted_frames = expected_total
+        return WindowStep(posteriors, int(window.size))
+
+    def discard(self) -> None:
+        self.buffer = np.zeros(0, dtype=np.int16)

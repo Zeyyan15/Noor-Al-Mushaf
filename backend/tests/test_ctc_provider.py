@@ -1,0 +1,291 @@
+"""Tests for the real CTC provider candidate (disabled until G10).
+
+A fake model stands in for the network: nothing here loads weights or audio.
+These tests check software behaviour only, never recognition quality.
+"""
+
+from __future__ import annotations
+
+import logging
+from uuid import uuid4
+
+import numpy as np
+import pytest
+
+from backend.app.api.v1.recitation import build_recitation_service
+from backend.app.core.config import get_settings
+from backend.app.core.recitation_config import PROVIDER_ENV, load_recitation_config
+from backend.app.core.recognition_config import RecognitionSettings
+from backend.app.services.ctc_provider import (
+    CTC_PROVIDER_ID,
+    CtcModelProvider,
+    ProviderActivationRefusedError,
+    StreamingSettings,
+    check_activation,
+)
+from backend.app.services.provider_registry import (
+    ProviderConfigurationError,
+    ProviderContext,
+    build_provider,
+    select_aligner,
+)
+from backend.app.services.quran_content import get_quran_content_service
+from ml.acoustic.ctc_vocab import build_vocabulary_mapping, jonatasgrosman_vocabulary
+from ml.acoustic.e0_runner import ModelInfo
+from ml.acoustic.posterior_aligner import PosteriorAligner
+from ml.tests.tracking_script import passage
+from ml.tracking.contracts import (
+    AlignmentAnchor,
+    AudioChunk,
+    ProviderUnavailableError,
+    check_result_conforms,
+)
+from ml.tracking.vocabulary import ErrorCode, ProviderKind, RecognitionStatus
+
+TEST_APPROVAL = "G10:TEST-FIXTURE-ONLY"  # a fixture string, not a recorded approval
+VOCAB = jonatasgrosman_vocabulary()
+MAPPING = build_vocabulary_mapping(VOCAB)
+SETTINGS = StreamingSettings(left_context_s=1.0, max_chunk_s=1.0)
+
+
+class FakeModel:
+    """Returns uniform log-probabilities, one frame per 20 ms of input."""
+
+    def __init__(self, *, fail: bool = False, nan: bool = False, short_by: int = 0) -> None:
+        self.fail, self.nan, self.short_by = fail, nan, short_by
+        self.window_lengths: list[int] = []
+        self.info = ModelInfo(
+            model_id="fake",
+            revision="0",
+            licence_ref="TEST",
+            provider_kind=ProviderKind.TEMPORARY_BASELINE,
+            frame_shift_ms=20.0,
+        )
+
+    def log_probs(self, samples: np.ndarray) -> np.ndarray:
+        self.window_lengths.append(int(samples.size))
+        if self.fail:
+            raise RuntimeError("model exploded")
+        frames = max(1, samples.size // 320 - self.short_by)
+        rows = np.full((frames, len(VOCAB.tokens)), -np.log(len(VOCAB.tokens)))
+        if self.nan:
+            rows[0, 0] = np.nan
+        return rows
+
+
+def make(model: FakeModel | None = None, approval: str | None = TEST_APPROVAL) -> CtcModelProvider:
+    fake = model or FakeModel()
+    return CtcModelProvider(
+        lambda: fake,
+        MAPPING,
+        SETTINGS,
+        activation_approval=approval,
+        licence_ref="D-044",
+        version="candidate",
+    )
+
+
+def chunk(seq: int, samples: int = 8000, value: int = 1000) -> AudioChunk:
+    data = np.full(samples, value, dtype="<i2").tobytes()
+    return AudioChunk(
+        session_id=uuid4(), sequence_number=seq, stream_start_ms=seq * 500, samples=data
+    )
+
+
+# -- activation gate ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("approval", [None, "", "  ", "approved", "G9:D-048", "G10"])
+def test_provider_refuses_without_a_g10_reference(approval: str | None) -> None:
+    with pytest.raises(ProviderActivationRefusedError):
+        make(approval=approval)
+
+
+def test_activation_reference_form() -> None:
+    assert check_activation(" G10:D-999 ") == "G10:D-999"
+
+
+def test_registry_refuses_the_real_provider_and_never_falls_back() -> None:
+    settings = RecognitionSettings(
+        provider_id=CTC_PROVIDER_ID, provider_kind=ProviderKind.TEMPORARY_BASELINE, timeout_ms=2000
+    )
+    context = ProviderContext(
+        app_environment="development",
+        content=get_quran_content_service(),
+        scripted_script="fatiha_in_order",
+    )
+    with pytest.raises(ProviderConfigurationError, match="disabled until G10"):
+        build_provider(settings, context=context)
+
+
+@pytest.mark.parametrize("environment", ["development", "production"])
+def test_selecting_the_real_provider_stops_startup(environment: str) -> None:
+    settings = {**get_settings(), "app": {**get_settings()["app"], "environment": environment}}
+    config = load_recitation_config(settings, environ={PROVIDER_ENV: "ctc-baseline"})
+    assert config.recognition.provider_kind is ProviderKind.TEMPORARY_BASELINE
+    with pytest.raises(ProviderConfigurationError, match="did not substitute"):
+        build_recitation_service(settings, environ={PROVIDER_ENV: "ctc-baseline"})
+
+
+def test_default_configuration_still_selects_no_provider() -> None:
+    config = load_recitation_config(get_settings(), environ={})
+    assert config.recognition.provider_id is None
+
+
+# -- loading and health -------------------------------------------------------------------
+
+
+def test_health_is_not_ready_until_loaded() -> None:
+    provider = make()
+    assert provider.health().ready is False
+    assert provider.health().error_code is ErrorCode.PROVIDER_UNAVAILABLE
+    provider.load()
+    assert provider.health().ready is True
+
+
+def test_loader_failure_is_provider_unavailable() -> None:
+    def broken():
+        raise OSError("weights missing")
+
+    provider = CtcModelProvider(
+        broken,
+        MAPPING,
+        SETTINGS,
+        activation_approval=TEST_APPROVAL,
+        licence_ref="D-044",
+        version="x",
+    )
+    with pytest.raises(ProviderUnavailableError):
+        provider.load()
+    assert provider.health().ready is False
+
+
+def test_process_before_load_is_provider_unavailable() -> None:
+    provider = make()
+    stream = provider.open_stream(uuid4())
+    with pytest.raises(ProviderUnavailableError):
+        provider.process(stream, chunk(0))
+
+
+def test_settings_have_no_silent_defaults() -> None:
+    with pytest.raises(TypeError):
+        StreamingSettings()  # type: ignore[call-arg]
+    with pytest.raises(ValueError):
+        StreamingSettings(left_context_s=-1, max_chunk_s=1)
+    with pytest.raises(ValueError):
+        StreamingSettings(left_context_s=1, max_chunk_s=0)
+
+
+def test_info_is_an_honest_temporary_baseline() -> None:
+    info = make().info
+    assert info.kind is ProviderKind.TEMPORARY_BASELINE
+    assert info.licence_ref == "D-044"
+    assert info.capabilities.emits_frame_posteriors is True
+    assert info.capabilities.emits_tokens is False
+
+
+# -- streaming ------------------------------------------------------------------------------
+
+
+def test_frames_are_new_only_and_continuous() -> None:
+    provider = make()
+    provider.load()
+    stream = provider.open_stream(uuid4())
+    starts, counts = [], []
+    for seq in range(4):
+        res = provider.process(stream, chunk(seq))
+        assert res.status is RecognitionStatus.OK
+        assert check_result_conforms(res, provider.info) == []
+        assert res.frame_posteriors is not None
+        starts.append(res.frame_posteriors.start_ms)
+        counts.append(res.frame_posteriors.num_frames)
+    assert counts == [25, 25, 25, 25]
+    assert starts == [0, 500, 1000, 1500]
+
+
+def test_window_is_bounded_by_left_context() -> None:
+    model = FakeModel()
+    provider = make(model)
+    provider.load()
+    stream = provider.open_stream(uuid4())
+    for seq in range(6):
+        provider.process(stream, chunk(seq))
+    assert max(model.window_lengths) <= 16000 + 8000
+    assert model.window_lengths[0] == 8000
+
+
+def test_short_model_output_leaves_a_gap_and_never_overlaps() -> None:
+    provider = make(FakeModel(short_by=5))
+    provider.load()
+    stream = provider.open_stream(uuid4())
+    first = provider.process(stream, chunk(0)).frame_posteriors
+    second = provider.process(stream, chunk(1)).frame_posteriors
+    assert first is not None and second is not None
+    assert first.start_ms + first.num_frames * 20 <= second.start_ms
+
+
+def test_posterior_aligner_accepts_the_stream_across_chunks() -> None:
+    provider = make()
+    provider.load()
+    aligner = select_aligner(provider)
+    assert isinstance(aligner, PosteriorAligner)
+    session = aligner.start(passage(1, 1, 1, 7))
+    stream = provider.open_stream(uuid4())
+    anchor = AlignmentAnchor(last_valid_position=None, recitation_started=False)
+    for seq in range(4):
+        session.update(provider.process(stream, chunk(seq)), anchor)  # no ContractViolation
+
+
+# -- failures --------------------------------------------------------------------------------
+
+
+def test_model_exception_is_recognition_failed_not_a_crash() -> None:
+    provider = make(FakeModel(fail=True))
+    provider.load()
+    res = provider.process(provider.open_stream(uuid4()), chunk(0))
+    assert res.status is RecognitionStatus.ERROR
+    assert res.error_code is ErrorCode.RECOGNITION_FAILED
+    assert res.frame_posteriors is None
+
+
+def test_non_finite_model_output_is_recognition_failed() -> None:
+    provider = make(FakeModel(nan=True))
+    provider.load()
+    res = provider.process(provider.open_stream(uuid4()), chunk(0))
+    assert res.status is RecognitionStatus.ERROR
+    assert res.error_code is ErrorCode.RECOGNITION_FAILED
+
+
+def test_oversized_chunk_is_invalid_audio() -> None:
+    """Empty chunks never get this far: ``AudioChunk`` itself refuses them."""
+    provider = make()
+    provider.load()
+    stream = provider.open_stream(uuid4())
+    big = provider.process(stream, chunk(1, samples=32000))
+    assert big.status is RecognitionStatus.INVALID_AUDIO
+    assert big.error_code is ErrorCode.UNUSABLE_AUDIO
+
+
+def test_close_discards_audio_and_refuses_more() -> None:
+    provider = make()
+    provider.load()
+    stream = provider.open_stream(uuid4())
+    provider.process(stream, chunk(0))
+    assert provider.open_stream_count == 1
+    provider.close_stream(stream)
+    assert stream.buffer.size == 0
+    assert provider.open_stream_count == 0
+    with pytest.raises(ProviderUnavailableError):
+        provider.process(stream, chunk(1))
+
+
+def test_nothing_is_logged_while_processing(caplog: pytest.LogCaptureFixture) -> None:
+    provider = make(FakeModel(fail=True))
+    provider.load()
+    with caplog.at_level(logging.DEBUG):
+        provider.process(provider.open_stream(uuid4()), chunk(0, value=1234))
+    assert caplog.records == []
+
+
+def test_scripted_provider_keeps_the_text_aligner() -> None:
+    assert select_aligner(None) is None

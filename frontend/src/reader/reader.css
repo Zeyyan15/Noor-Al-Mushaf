@@ -1,0 +1,491 @@
+/* Quran reader layout (Implementation Phase 1, A3). No highlight styles yet (A8). */
+
+:root {
+  --reader-ink: #1f2328;
+  --reader-muted: #59636e;
+  --reader-border: #d0d7de;
+  --reader-surface: #ffffff;
+  --reader-page: #f6f5f0;
+  --reader-accent: #1a6b54;
+  --reader-error: #b42318;
+  /* Locally installed fonts only; no font is bundled or downloaded (see PROJECT_STATE open items). */
+  --quran-font: "KFGQPC Uthmanic Script HAFS", "KFGQPC HAFS Uthmanic Script", "Amiri Quran",
+    "Scheherazade New", "Noto Naskh Arabic", "Traditional Arabic", "Arabic Typesetting", serif;
+}
+
+body {
+  margin: 0;
+  background: var(--reader-page);
+  color: var(--reader-ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.app-header {
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--reader-border);
+  background: var(--reader-surface);
+}
+
+.app-header h1 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.app-header p {
+  margin: 0.25rem 0 0;
+  color: var(--reader-muted);
+  font-size: 0.9rem;
+}
+
+.reader {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  gap: 1.5rem;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.reader-sidebar,
+.reader-main {
+  background: var(--reader-surface);
+  border: 1px solid var(--reader-border);
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
+}
+
+.reader-sidebar {
+  align-self: start;
+  position: sticky;
+  top: 1rem;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+}
+
+.reader-sidebar h2,
+.passage-header h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+.passage-picker {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.passage-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--reader-border);
+  border-radius: 6px;
+  background: var(--reader-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.passage-option:hover {
+  border-color: var(--reader-accent);
+}
+
+.passage-option:focus-visible,
+.status button:focus-visible {
+  outline: 2px solid var(--reader-accent);
+  outline-offset: 2px;
+}
+
+.passage-option[aria-pressed="true"] {
+  border-color: var(--reader-accent);
+  box-shadow: inset 0 0 0 1px var(--reader-accent);
+}
+
+.passage-option-label {
+  font-weight: 600;
+}
+
+.passage-option-detail {
+  color: var(--reader-muted);
+  font-size: 0.85rem;
+}
+
+.surah-list h3 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 0.95rem;
+}
+
+.surah-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.85rem;
+}
+
+.surah-list li {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.2rem 0;
+  border-bottom: 1px solid #eef0f2;
+}
+
+.surah-ayahs,
+.surah-list-note {
+  color: var(--reader-muted);
+}
+
+.surah-list-note {
+  font-size: 0.8rem;
+}
+
+.status p {
+  margin: 0 0 0.5rem;
+}
+
+.status-empty,
+.status-loading {
+  color: var(--reader-muted);
+}
+
+.status-error {
+  color: var(--reader-error);
+}
+
+.status button {
+  font: inherit;
+  padding: 0.3rem 0.8rem;
+  cursor: pointer;
+}
+
+.passage-header p {
+  margin: 0 0 1rem;
+  color: var(--reader-muted);
+  font-size: 0.85rem;
+}
+
+.surah + .surah {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--reader-border);
+}
+
+.surah-heading {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  text-align: center;
+  color: var(--reader-accent);
+}
+
+/* Canonical Arabic text: right to left, Quran font stack, no letter-spacing or
+   text-transform (they would break Arabic shaping). */
+.ayahs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--quran-font);
+  font-size: calc(1.9rem * var(--quran-text-scale, 1));
+  line-height: 2.4;
+  text-align: justify;
+  text-align-last: right;
+  word-spacing: 0.05em;
+}
+
+.ayah {
+  display: inline;
+}
+
+.word {
+  border-radius: 4px;
+}
+
+.ayah-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.6em;
+  height: 1.6em;
+  margin: 0 0.25em;
+  padding: 0 0.2em;
+  border: 1px solid var(--reader-accent);
+  border-radius: 999px;
+  font-size: 0.6em;
+  line-height: 1;
+  color: var(--reader-accent);
+  vertical-align: middle;
+}
+
+@media (max-width: 760px) {
+  .reader {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.75rem;
+    gap: 0.75rem;
+  }
+
+  .reader-sidebar {
+    position: static;
+    max-height: none;
+  }
+
+  .surah-list ul {
+    columns: 2;
+    column-gap: 1.25rem;
+  }
+
+  .ayahs {
+    font-size: calc(1.5rem * var(--quran-text-scale, 1));
+    line-height: 2.2;
+    text-align: right;
+  }
+}
+
+/* A8: live highlight of the server-confirmed word, and a compact status line. */
+.word-highlight {
+  padding: 0 0.08em;
+  transition: background-color 120ms ease-out;
+}
+
+.word-highlight-live {
+  background: #fff1b8;
+  box-shadow: 0 0 0 2px #d4a72c;
+}
+
+.word-highlight-held {
+  background: #f6f8fa;
+  box-shadow: 0 0 0 2px #8c959f;
+}
+
+.word-highlight-ended {
+  box-shadow: 0 0 0 1px #8c959f;
+  outline: 1px dashed #8c959f;
+  outline-offset: 2px;
+}
+
+.tracking-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin: 0 0 0.75rem;
+  padding: 0.35rem 0.6rem;
+  background: var(--reader-surface);
+  border: 1px solid var(--reader-border);
+  border-radius: 6px;
+  font-size: 0.85rem;
+  color: var(--reader-muted);
+}
+
+.tracking-bar-live .tracking-text {
+  color: var(--reader-accent);
+  font-weight: 600;
+}
+
+.tracking-test-mode {
+  padding: 0.05rem 0.4rem;
+  border: 1px dashed var(--reader-error);
+  border-radius: 4px;
+  color: var(--reader-error);
+  font-weight: 600;
+}
+
+.tracking-word {
+  font-variant-numeric: tabular-nums;
+}
+
+/* F-05: mistake marks. Line style differs per kind (not colour alone); the list
+   below the status line names each kind in words. Position events only (D-007). */
+.word-mark {
+  padding-bottom: 0.05em;
+  border-bottom: 3px solid transparent;
+}
+
+.word-mark-skipped {
+  border-bottom-style: dashed;
+  border-bottom-color: #bc4c00;
+}
+
+.word-mark-unclear {
+  border-bottom-style: double;
+  border-bottom-color: #b42318;
+}
+
+.word-mark-restart {
+  border-bottom-style: dotted;
+  border-bottom-color: #0969da;
+}
+
+.mistake-list {
+  margin: 0 0 0.75rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--reader-border);
+  border-radius: 6px;
+  background: var(--reader-surface);
+  font-size: 0.85rem;
+  color: var(--reader-muted);
+}
+
+.mistake-list ul {
+  margin: 0.3rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mistake-item {
+  padding: 0.15rem 0;
+  overflow-wrap: anywhere;
+}
+
+.mistake-kind {
+  font-weight: 600;
+  color: var(--reader-ink);
+}
+
+.mistake-arabic {
+  font-family: var(--quran-font);
+  font-size: 1.25rem;
+  color: var(--reader-ink);
+}
+
+.mistake-ref {
+  font-variant-numeric: tabular-nums;
+}
+
+.mistake-list-note,
+.mistake-list-more,
+.mistake-list-summary,
+.mistake-list-scope {
+  margin: 0;
+}
+
+.mistake-list-summary {
+  font-weight: 600;
+  color: var(--reader-ink);
+}
+
+.mistake-list-scope {
+  margin-top: 0.3rem;
+  font-style: italic;
+}
+
+/* Evidence level in words (not colour alone): no mark is a confirmed mistake. */
+.mistake-evidence {
+  display: inline-block;
+  padding: 0 0.35em;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 0.75rem;
+}
+
+.mistake-evidence-possible {
+  color: #9a3412;
+}
+
+.mistake-evidence-information {
+  color: #1f4e8c;
+}
+
+.mistake-details summary {
+  cursor: pointer;
+  color: var(--reader-ink);
+}
+
+.mistake-details p {
+  margin: 0.2rem 0 0.3rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .word-highlight {
+    transition: none;
+  }
+}
+
+/* Single-Surah selector above the text (native select: touch and keyboard friendly). */
+.surah-selector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  margin: 0 0 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--reader-border);
+}
+
+.surah-selector label {
+  font-weight: 600;
+}
+
+.surah-selector select {
+  min-width: 14rem;
+  min-height: 2.5rem;
+  padding: 0.3rem 0.5rem;
+  font: inherit;
+  border: 1px solid var(--reader-border);
+  border-radius: 6px;
+  background: var(--reader-surface);
+  color: var(--reader-ink);
+}
+
+.surah-selector select:focus-visible {
+  outline: 2px solid var(--reader-accent);
+  outline-offset: 2px;
+}
+
+.surah-selector-note {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--reader-muted);
+}
+
+@media (max-width: 760px) {
+  .surah-selector select {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+}
+
+/* A11: display preferences. The wrapper carries data-text-size and data-contrast;
+   only size and colours change, never the canonical text. */
+[data-text-size="small"] { --quran-text-scale: 0.85; }
+[data-text-size="medium"] { --quran-text-scale: 1; }
+[data-text-size="large"] { --quran-text-scale: 1.2; }
+[data-text-size="x-large"] { --quran-text-scale: 1.45; }
+
+[data-contrast="high"] {
+  --reader-ink: #000000;
+  --reader-muted: #24292f;
+  --reader-border: #57606a;
+  --reader-surface: #ffffff;
+  --reader-page: #ffffff;
+  --reader-accent: #0b4f3c;
+  --reader-error: #8a1c12;
+}
+
+[data-contrast="high"] .word-highlight-live {
+  background: #ffe066;
+  box-shadow: 0 0 0 3px #000000;
+}
+
+/* A11: where the user stopped last time (saved), distinct from the live highlight. */
+.word-saved {
+  border-bottom: 3px double var(--reader-accent);
+}
+
+.saved-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--reader-border);
+  border-left: 4px solid var(--reader-accent);
+  border-radius: 6px;
+  background: var(--reader-surface);
+  color: var(--reader-ink);
+  font-size: 0.95rem;
+}

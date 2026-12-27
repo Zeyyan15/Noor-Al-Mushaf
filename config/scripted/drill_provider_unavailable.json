@@ -1,0 +1,14 @@
+{
+  "name": "drill_provider_unavailable",
+  "description": "DEVELOPMENT/TEST ONLY. A10 failure drill: recognition is briefly unavailable once (the session continues and keeps the highlight), then unavailable three times in a row (the browser ends the session). Not speech recognition.",
+  "advance_on": "voice",
+  "steps": [
+    {"recite": "1:1-1:1", "per_chunk": 1},
+    {"unavailable": true},
+    {"recite": "1:2-1:2", "per_chunk": 1},
+    {"unavailable": true},
+    {"unavailable": true},
+    {"unavailable": true},
+    {"recite": "1:3-1:7", "per_chunk": 1}
+  ]
+}

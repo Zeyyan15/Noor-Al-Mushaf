@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools==80.9.0", "wheel==0.45.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "noor-al-mushaf"
+version = "0.1.0"
+description = "Quran recitation position tracking application"
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+  "fastapi==0.121.0",
+  "uvicorn[standard]==0.38.0",
+  "pydantic==2.12.4",
+  "pydantic-settings==2.11.0",
+  "SQLAlchemy==2.0.44",
+  "alembic==1.17.1",
+  "psycopg[binary]==3.2.12",
+  "PyYAML==6.0.3",
+  "numpy==2.3.4",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest==8.4.2",
+  "httpx==0.28.1",
+  "ruff==0.14.3",
+  "black==25.11.0",
+  "pre-commit==4.4.0",
+]
+ml = [
+  "torch==2.9.1",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["backend*","ml*"]
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests", "ml/tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+exclude = [".venv", "frontend/node_modules", "data", "reports"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.black]
+line-length = 100
+target-version = ["py311"]

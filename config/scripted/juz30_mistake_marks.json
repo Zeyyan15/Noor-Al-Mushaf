@@ -1,0 +1,22 @@
+{
+  "name": "juz30_mistake_marks",
+  "description": "DEVELOPMENT/TEST ONLY (F-06). For the Juz 30 passage: Surahs 112-114 with a restart of 112:4, a skipped word (113:2:3) and one replaced word (114:5:2), so mistake marks can be shown far into a long passage. The marks still come from the real A4 aligner and tracker. Not speech recognition.",
+  "advance_on": "voice",
+  "steps": [
+    {"recite": "112:1-112:4", "per_chunk": 1},
+    {"recite": "112:4-112:4", "per_chunk": 1},
+    {"recite": "113:1-113:1", "per_chunk": 1},
+    {"silence": true},
+    {"say": ["113:2:1"]},
+    {"say": ["113:2:2"]},
+    {"say": ["113:2:4"]},
+    {"recite": "113:3-114:4", "per_chunk": 1},
+    {"silence": true},
+    {"say": ["114:5:1"]},
+    {"text": ["قلم"]},
+    {"say": ["114:5:3"]},
+    {"say": ["114:5:4"]},
+    {"say": ["114:5:5"]},
+    {"recite": "114:6-114:6", "per_chunk": 1}
+  ]
+}

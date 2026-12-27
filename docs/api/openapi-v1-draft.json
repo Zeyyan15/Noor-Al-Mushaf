@@ -1,0 +1,2652 @@
+{
+  "components": {
+    "schemas": {
+      "AudioFormatSpec": {
+        "additionalProperties": false,
+        "description": "The only accepted audio format for API-03 bodies (sent as ``Content-Type``).",
+        "properties": {
+          "bits_per_sample": {
+            "const": 16,
+            "default": 16,
+            "title": "Bits Per Sample",
+            "type": "integer"
+          },
+          "byte_order": {
+            "const": "big-endian",
+            "default": "big-endian",
+            "title": "Byte Order",
+            "type": "string"
+          },
+          "channels": {
+            "const": 1,
+            "default": 1,
+            "title": "Channels",
+            "type": "integer"
+          },
+          "content_type": {
+            "const": "audio/L16;rate=16000;channels=1",
+            "default": "audio/L16;rate=16000;channels=1",
+            "title": "Content Type",
+            "type": "string"
+          },
+          "sample_rate_hz": {
+            "const": 16000,
+            "default": 16000,
+            "title": "Sample Rate Hz",
+            "type": "integer"
+          }
+        },
+        "title": "AudioFormatSpec",
+        "type": "object"
+      },
+      "ClientStateResponse": {
+        "additionalProperties": false,
+        "description": "API-16 / API-17.",
+        "properties": {
+          "last_activity_at": {
+            "format": "date-time",
+            "title": "Last Activity At",
+            "type": "string"
+          },
+          "progress_enabled": {
+            "title": "Progress Enabled",
+            "type": "boolean"
+          },
+          "retention_days": {
+            "exclusiveMinimum": 0.0,
+            "title": "Retention Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "progress_enabled",
+          "retention_days",
+          "last_activity_at"
+        ],
+        "title": "ClientStateResponse",
+        "type": "object"
+      },
+      "CreateSessionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "passage_id": {
+            "pattern": "^[1-9][0-9]{0,2}:[1-9][0-9]{0,2}-[1-9][0-9]{0,2}:[1-9][0-9]{0,2}$",
+            "title": "Passage Id",
+            "type": "string"
+          },
+          "resume_from_position": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume From Position"
+          }
+        },
+        "required": [
+          "passage_id"
+        ],
+        "title": "CreateSessionRequest",
+        "type": "object"
+      },
+      "DeleteClientResponse": {
+        "additionalProperties": false,
+        "description": "API-18: progress, preferences and the token hash deleted in one transaction.",
+        "properties": {
+          "deleted": {
+            "const": true,
+            "title": "Deleted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "title": "DeleteClientResponse",
+        "type": "object"
+      },
+      "DeleteProgressResponse": {
+        "additionalProperties": false,
+        "description": "API-14: saved positions removed; preferences and the token stay.",
+        "properties": {
+          "deleted_count": {
+            "minimum": 0.0,
+            "title": "Deleted Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deleted_count"
+        ],
+        "title": "DeleteProgressResponse",
+        "type": "object"
+      },
+      "EndSessionResponse": {
+        "additionalProperties": false,
+        "description": "API-05: the session is ended and all audio state is discarded.",
+        "properties": {
+          "audio_state_discarded": {
+            "const": true,
+            "title": "Audio State Discarded",
+            "type": "boolean"
+          },
+          "last_valid_position": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Valid Position"
+          },
+          "last_valid_word_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Valid Word Id"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "state": {
+            "const": "ENDED",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "state",
+          "last_valid_position",
+          "last_valid_word_id",
+          "audio_state_discarded"
+        ],
+        "title": "EndSessionResponse",
+        "type": "object"
+      },
+      "ErrorBody": {
+        "additionalProperties": false,
+        "description": "The single error shape for every 4xx/5xx response.\n\n``message`` is safe for display and never contains audio or personal data.",
+        "properties": {
+          "details": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "error_code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "message": {
+            "maxLength": 300,
+            "title": "Message",
+            "type": "string"
+          },
+          "recitation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecitationErrorContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "error_code",
+          "message"
+        ],
+        "title": "ErrorBody",
+        "type": "object"
+      },
+      "ErrorCode": {
+        "description": "Machine-readable error codes for tracking decisions and API error bodies.",
+        "enum": [
+          "EMPTY_AUDIO",
+          "MALFORMED_AUDIO",
+          "UNSUPPORTED_AUDIO_FORMAT",
+          "UNUSABLE_AUDIO",
+          "PREPROCESSING_FAILED",
+          "PROVIDER_UNAVAILABLE",
+          "PROVIDER_TIMEOUT",
+          "RECOGNITION_FAILED",
+          "ALIGNMENT_FAILED",
+          "TRACKING_FAILED",
+          "VALIDATION_ERROR",
+          "INVALID_PASSAGE_ID",
+          "INVALID_PASSAGE_RANGE",
+          "OUT_OF_MVP_SCOPE",
+          "PASSAGE_NOT_FOUND",
+          "SESSION_NOT_FOUND",
+          "SESSION_NOT_ACTIVE",
+          "SESSION_PAUSED",
+          "SEQUENCE_GAP",
+          "DUPLICATE_SEQUENCE",
+          "MISSING_HEADER",
+          "INVALID_HEADER",
+          "PAYLOAD_TOO_LARGE",
+          "POSITION_NOT_VALIDATED",
+          "ROUTE_NOT_FOUND",
+          "METHOD_NOT_ALLOWED",
+          "ANONYMOUS_TOKEN_INVALID",
+          "PROGRESS_DISABLED",
+          "STORAGE_UNAVAILABLE",
+          "INTERNAL_ERROR"
+        ],
+        "title": "ErrorCode",
+        "type": "string"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "OptInResponse": {
+        "additionalProperties": false,
+        "description": "API-15. The bearer token is returned once and never again (the server keeps a hash).",
+        "properties": {
+          "progress_enabled": {
+            "title": "Progress Enabled",
+            "type": "boolean"
+          },
+          "retention_days": {
+            "exclusiveMinimum": 0.0,
+            "title": "Retention Days",
+            "type": "integer"
+          },
+          "token": {
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "progress_enabled",
+          "retention_days"
+        ],
+        "title": "OptInResponse",
+        "type": "object"
+      },
+      "PassageAyahOut": {
+        "additionalProperties": false,
+        "description": "One Ayah of a passage with its verbatim canonical display text.",
+        "properties": {
+          "ayah_id": {
+            "pattern": "^[0-9]+:[0-9]+$",
+            "title": "Ayah Id",
+            "type": "string"
+          },
+          "ayah_number": {
+            "minimum": 1.0,
+            "title": "Ayah Number",
+            "type": "integer"
+          },
+          "display_text": {
+            "minLength": 1,
+            "title": "Display Text",
+            "type": "string"
+          },
+          "first_position": {
+            "minimum": 0.0,
+            "title": "First Position",
+            "type": "integer"
+          },
+          "last_position": {
+            "minimum": 0.0,
+            "title": "Last Position",
+            "type": "integer"
+          },
+          "surah_number": {
+            "maximum": 114.0,
+            "minimum": 1.0,
+            "title": "Surah Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ayah_id",
+          "surah_number",
+          "ayah_number",
+          "display_text",
+          "first_position",
+          "last_position"
+        ],
+        "title": "PassageAyahOut",
+        "type": "object"
+      },
+      "PassageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "ayahs": {
+            "items": {
+              "$ref": "#/components/schemas/PassageAyahOut"
+            },
+            "title": "Ayahs",
+            "type": "array"
+          },
+          "end_ayah": {
+            "minimum": 1.0,
+            "title": "End Ayah",
+            "type": "integer"
+          },
+          "end_surah": {
+            "maximum": 114.0,
+            "minimum": 1.0,
+            "title": "End Surah",
+            "type": "integer"
+          },
+          "passage_id": {
+            "pattern": "^[1-9][0-9]{0,2}:[1-9][0-9]{0,2}-[1-9][0-9]{0,2}:[1-9][0-9]{0,2}$",
+            "title": "Passage Id",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/TextSource"
+          },
+          "start_ayah": {
+            "minimum": 1.0,
+            "title": "Start Ayah",
+            "type": "integer"
+          },
+          "start_surah": {
+            "maximum": 114.0,
+            "minimum": 1.0,
+            "title": "Start Surah",
+            "type": "integer"
+          },
+          "total_ayahs": {
+            "minimum": 1.0,
+            "title": "Total Ayahs",
+            "type": "integer"
+          },
+          "total_words": {
+            "minimum": 1.0,
+            "title": "Total Words",
+            "type": "integer"
+          },
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/PassageWordOut"
+            },
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "passage_id",
+          "start_surah",
+          "start_ayah",
+          "end_surah",
+          "end_ayah",
+          "total_ayahs",
+          "total_words",
+          "ayahs",
+          "words",
+          "source"
+        ],
+        "title": "PassageResponse",
+        "type": "object"
+      },
+      "PassageWordOut": {
+        "additionalProperties": false,
+        "description": "One word occurrence. Offsets index into its Ayah's ``display_text``.\n\nOffsets are Unicode code-point offsets (Python ``str`` indices). For the\ncanonical source every character is in the Basic Multilingual Plane, so\nthey equal JavaScript UTF-16 string offsets; A2 tests this invariant.",
+        "properties": {
+          "ayah_number": {
+            "minimum": 1.0,
+            "title": "Ayah Number",
+            "type": "integer"
+          },
+          "display_text": {
+            "minLength": 1,
+            "title": "Display Text",
+            "type": "string"
+          },
+          "end_offset": {
+            "minimum": 1.0,
+            "title": "End Offset",
+            "type": "integer"
+          },
+          "passage_word_index": {
+            "minimum": 0.0,
+            "title": "Passage Word Index",
+            "type": "integer"
+          },
+          "start_offset": {
+            "minimum": 0.0,
+            "title": "Start Offset",
+            "type": "integer"
+          },
+          "surah_number": {
+            "maximum": 114.0,
+            "minimum": 1.0,
+            "title": "Surah Number",
+            "type": "integer"
+          },
+          "word_id": {
+            "pattern": "^[0-9]+:[0-9]+:[0-9]+$",
+            "title": "Word Id",
+            "type": "string"
+          },
+          "word_index": {
+            "minimum": 1.0,
+            "title": "Word Index",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "passage_word_index",
+          "word_id",
+          "surah_number",
+          "ayah_number",
+          "word_index",
+          "display_text",
+          "start_offset",
+          "end_offset"
+        ],
+        "title": "PassageWordOut",
+        "type": "object"
+      },
+      "PreferencesBody": {
+        "additionalProperties": false,
+        "description": "API-13 request: display settings only (D-038 rule 4).",
+        "properties": {
+          "contrast": {
+            "enum": [
+              "standard",
+              "high"
+            ],
+            "title": "Contrast",
+            "type": "string"
+          },
+          "text_size": {
+            "enum": [
+              "small",
+              "medium",
+              "large",
+              "x-large"
+            ],
+            "title": "Text Size",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text_size",
+          "contrast"
+        ],
+        "title": "PreferencesBody",
+        "type": "object"
+      },
+      "PreferencesResponse": {
+        "additionalProperties": false,
+        "description": "API-09 / API-13. ``stored`` is False while only the defaults apply.",
+        "properties": {
+          "contrast": {
+            "enum": [
+              "standard",
+              "high"
+            ],
+            "title": "Contrast",
+            "type": "string"
+          },
+          "stored": {
+            "title": "Stored",
+            "type": "boolean"
+          },
+          "text_size": {
+            "enum": [
+              "small",
+              "medium",
+              "large",
+              "x-large"
+            ],
+            "title": "Text Size",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text_size",
+          "contrast",
+          "stored"
+        ],
+        "title": "PreferencesResponse",
+        "type": "object"
+      },
+      "ProgressSettingRequest": {
+        "additionalProperties": false,
+        "description": "API-17: turn saving on or off; existing data is kept.",
+        "properties": {
+          "progress_enabled": {
+            "title": "Progress Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "progress_enabled"
+        ],
+        "title": "ProgressSettingRequest",
+        "type": "object"
+      },
+      "ProviderDescriptor": {
+        "additionalProperties": false,
+        "description": "What the client may know about the active provider: identity and disclosure only.",
+        "properties": {
+          "disclosure_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disclosure Label"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ProviderKind"
+          },
+          "provider_id": {
+            "minLength": 1,
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "version": {
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider_id",
+          "kind",
+          "version",
+          "disclosure_label"
+        ],
+        "title": "ProviderDescriptor",
+        "type": "object"
+      },
+      "ProviderKind": {
+        "description": "The three kinds of recognition (``D-031``; plan §3.5).",
+        "enum": [
+          "SCRIPTED",
+          "TEMPORARY_BASELINE",
+          "TRAINED_ACOUSTIC"
+        ],
+        "title": "ProviderKind",
+        "type": "string"
+      },
+      "ReadingProgressItem": {
+        "additionalProperties": false,
+        "description": "One saved \"where you stopped\" position (A11, D-038). Not a score or achievement.",
+        "properties": {
+          "last_valid_position": {
+            "minimum": 0.0,
+            "title": "Last Valid Position",
+            "type": "integer"
+          },
+          "last_valid_word_id": {
+            "title": "Last Valid Word Id",
+            "type": "string"
+          },
+          "passage_id": {
+            "pattern": "^[1-9][0-9]{0,2}:[1-9][0-9]{0,2}-[1-9][0-9]{0,2}:[1-9][0-9]{0,2}$",
+            "title": "Passage Id",
+            "type": "string"
+          },
+          "saved_at": {
+            "format": "date-time",
+            "title": "Saved At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "passage_id",
+          "last_valid_position",
+          "last_valid_word_id",
+          "saved_at"
+        ],
+        "title": "ReadingProgressItem",
+        "type": "object"
+      },
+      "ReadingProgressResponse": {
+        "additionalProperties": false,
+        "description": "API-07 (A11). ``progress_enabled`` is the client's on/off switch (D-038 rule 9).",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingProgressItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "progress_enabled": {
+            "title": "Progress Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "progress_enabled",
+          "items"
+        ],
+        "title": "ReadingProgressResponse",
+        "type": "object"
+      },
+      "RecitationErrorContext": {
+        "additionalProperties": false,
+        "description": "Application status of a chunk whose processing failed (API-03 errors only).\n\nPresent only when the chunk's sequence number was accepted (it is then\nconsumed). The client keeps ``last_valid_*`` highlighted (``D-006``).",
+        "properties": {
+          "last_valid_position": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Valid Position"
+          },
+          "last_valid_word_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Valid Word Id"
+          },
+          "sequence_number": {
+            "minimum": 0.0,
+            "title": "Sequence Number",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "INVALID_AUDIO",
+              "PROCESSING_ERROR"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sequence_number",
+          "status",
+          "last_valid_position",
+          "last_valid_word_id"
+        ],
+        "title": "RecitationErrorContext",
+        "type": "object"
+      },
+      "SaveProgressRequest": {
+        "additionalProperties": false,
+        "description": "API-06 (A11, D-039). ``last_valid_position`` must equal the session's own\nserver-confirmed position; the word ID is taken from the server, never the client.",
+        "properties": {
+          "last_valid_position": {
+            "minimum": 0.0,
+            "title": "Last Valid Position",
+            "type": "integer"
+          },
+          "passage_id": {
+            "pattern": "^[1-9][0-9]{0,2}:[1-9][0-9]{0,2}-[1-9][0-9]{0,2}:[1-9][0-9]{0,2}$",
+            "title": "Passage Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "passage_id",
+          "last_valid_position"
+        ],
+        "title": "SaveProgressRequest",
+        "type": "object"
+      },
+      "ServerTimings": {
+        "additionalProperties": false,
+        "description": "Server-clock durations for one chunk (``D-026`` breakdown).\n\nAll measured on the server's monotonic clock from receipt ``t_r``:\n``inference_ms = t_m - t_r`` (includes queueing and feature extraction),\n``alignment_ms = t_al - t_m``, ``server_total_ms = t_s - t_r`` (``t_s``\ntaken when the response body is finalised). Client-clock values are never\nmixed with these.",
+        "properties": {
+          "alignment_ms": {
+            "minimum": 0.0,
+            "title": "Alignment Ms",
+            "type": "number"
+          },
+          "inference_ms": {
+            "minimum": 0.0,
+            "title": "Inference Ms",
+            "type": "number"
+          },
+          "server_total_ms": {
+            "minimum": 0.0,
+            "title": "Server Total Ms",
+            "type": "number"
+          }
+        },
+        "required": [
+          "inference_ms",
+          "alignment_ms",
+          "server_total_ms"
+        ],
+        "title": "ServerTimings",
+        "type": "object"
+      },
+      "SessionResponse": {
+        "additionalProperties": false,
+        "description": "API-02 (201) and API-04 (200).",
+        "properties": {
+          "audio_format": {
+            "$ref": "#/components/schemas/AudioFormatSpec"
+          },
+          "last_sequence_number": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sequence Number"
+          },
+          "last_valid_position": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Valid Position"
+          },
+          "last_valid_word_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Valid Word Id"
+          },
+          "latest_status": {
+            "$ref": "#/components/schemas/TrackingStatus"
+          },
+          "passage_id": {
+            "pattern": "^[1-9][0-9]{0,2}:[1-9][0-9]{0,2}-[1-9][0-9]{0,2}:[1-9][0-9]{0,2}$",
+            "title": "Passage Id",
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderDescriptor"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SessionState"
+          }
+        },
+        "required": [
+          "session_id",
+          "passage_id",
+          "state",
+          "provider",
+          "audio_format",
+          "latest_status",
+          "last_valid_position",
+          "last_valid_word_id",
+          "last_sequence_number"
+        ],
+        "title": "SessionResponse",
+        "type": "object"
+      },
+      "SessionState": {
+        "description": "Lifecycle state of a recitation session (separate from ``TrackingStatus``).",
+        "enum": [
+          "CREATED",
+          "ACTIVE",
+          "ENDED",
+          "EXPIRED"
+        ],
+        "title": "SessionState",
+        "type": "string"
+      },
+      "SurahListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/TextSource"
+          },
+          "surahs": {
+            "items": {
+              "$ref": "#/components/schemas/SurahSummary"
+            },
+            "title": "Surahs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "surahs",
+          "source"
+        ],
+        "title": "SurahListResponse",
+        "type": "object"
+      },
+      "SurahSummary": {
+        "additionalProperties": false,
+        "description": "One Surah. Names are deferred until a sourced metadata file is approved.",
+        "properties": {
+          "ayah_count": {
+            "minimum": 1.0,
+            "title": "Ayah Count",
+            "type": "integer"
+          },
+          "in_mvp_scope": {
+            "title": "In Mvp Scope",
+            "type": "boolean"
+          },
+          "surah_number": {
+            "maximum": 114.0,
+            "minimum": 1.0,
+            "title": "Surah Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "surah_number",
+          "ayah_count",
+          "in_mvp_scope"
+        ],
+        "title": "SurahSummary",
+        "type": "object"
+      },
+      "TajweedReport": {
+        "additionalProperties": false,
+        "description": "API-19: Tajweed prototype results for a session, or why there are none.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/TajweedResultOut"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "rules_assessed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rules Assessed",
+            "type": "array"
+          },
+          "rules_not_assessed": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Rules Not Assessed",
+            "type": "object"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "available",
+          "reason",
+          "results",
+          "rules_assessed",
+          "rules_not_assessed"
+        ],
+        "title": "TajweedReport",
+        "type": "object"
+      },
+      "TajweedResultOut": {
+        "additionalProperties": false,
+        "description": "One prototype Tajweed result. ``validated`` is always false (no reviewer validation).",
+        "properties": {
+          "evidence": {
+            "title": "Evidence",
+            "type": "string"
+          },
+          "guidance": {
+            "title": "Guidance",
+            "type": "string"
+          },
+          "measured_counts": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured Counts"
+          },
+          "outcome": {
+            "enum": [
+              "POSSIBLE_ISSUE",
+              "NO_ISSUE_DETECTED",
+              "UNCERTAIN",
+              "NOT_ASSESSED"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "required_counts": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Counts"
+          },
+          "rule": {
+            "enum": [
+              "MADD_MUTTASIL",
+              "MADD_MUNFASIL",
+              "MADD_LAZIM",
+              "GHUNNAH",
+              "QALQALAH"
+            ],
+            "title": "Rule",
+            "type": "string"
+          },
+          "rule_name": {
+            "title": "Rule Name",
+            "type": "string"
+          },
+          "validated": {
+            "const": false,
+            "title": "Validated",
+            "type": "boolean"
+          },
+          "word_id": {
+            "title": "Word Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "word_id",
+          "rule",
+          "rule_name",
+          "outcome",
+          "measured_counts",
+          "required_counts",
+          "evidence",
+          "guidance",
+          "validated"
+        ],
+        "title": "TajweedResultOut",
+        "type": "object"
+      },
+      "TextSource": {
+        "additionalProperties": false,
+        "description": "Provenance of the canonical text (checksum-verified Tanzil source).",
+        "properties": {
+          "name": {
+            "const": "Tanzil Quran Text (Uthmani)",
+            "title": "Name",
+            "type": "string"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256",
+            "type": "string"
+          },
+          "version": {
+            "const": "1.1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "sha256"
+        ],
+        "title": "TextSource",
+        "type": "object"
+      },
+      "TrackingEvent": {
+        "description": "Events attached to a tracking decision (logged; optional UI hints).",
+        "enum": [
+          "RESTART",
+          "SKIP_DETECTED",
+          "LOW_MATCH_WORD",
+          "AMBIGUITY_RESOLVED"
+        ],
+        "title": "TrackingEvent",
+        "type": "string"
+      },
+      "TrackingEventDetail": {
+        "additionalProperties": false,
+        "description": "Which passage words an event concerns (F-04; mirrors ``ml.tracking.contracts``).\n\n``positions``/``word_ids``: the passage words concerned; their canonical text is\nthe correct reading. For ``RESTART``, ``from_*`` is the position before going\nback. Position events only: never a pronunciation or Tajweed judgement (D-007).",
+        "properties": {
+          "event": {
+            "enum": [
+              "SKIP_DETECTED",
+              "LOW_MATCH_WORD",
+              "RESTART"
+            ],
+            "title": "Event",
+            "type": "string"
+          },
+          "from_position": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Position"
+          },
+          "from_word_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Word Id"
+          },
+          "positions": {
+            "items": {
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "minItems": 1,
+            "title": "Positions",
+            "type": "array"
+          },
+          "word_ids": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Word Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "event",
+          "positions",
+          "word_ids"
+        ],
+        "title": "TrackingEventDetail",
+        "type": "object"
+      },
+      "TrackingStatus": {
+        "description": "Status of one tracking decision, shared by tracker, API and UI.\n\nOnly ``POSITION_AVAILABLE`` moves the highlight. Every other status keeps\nthe last valid highlight (``D-006``). The SRS Algorithm 1 value\n``UNPROCESSED`` is not part of this vocabulary: it is the local initial\nvalue of one processing call and is never returned.\n\n``WAITING``: the system is waiting for audio or for an operation to proceed\n(session start, after resume, or no recitation speech in the newest audio;\nSRS CIR-05). ``PAUSED``: the user has deliberately paused recitation\n(API-11); it is never inferred from silence (``D-033``).",
+        "enum": [
+          "WAITING",
+          "POSITION_AVAILABLE",
+          "UNCERTAIN",
+          "PAUSED",
+          "OFF_PASSAGE",
+          "INVALID_AUDIO",
+          "PROCESSING_ERROR"
+        ],
+        "title": "TrackingStatus",
+        "type": "string"
+      },
+      "TrackingUpdate": {
+        "additionalProperties": false,
+        "description": "API-03 success body (HTTP 200): one tracking decision for a processed chunk.",
+        "properties": {
+          "capture_start_ts": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capture Start Ts"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "event_details": {
+            "items": {
+              "$ref": "#/components/schemas/TrackingEventDetail"
+            },
+            "title": "Event Details",
+            "type": "array"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/TrackingEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "last_valid_position": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Valid Position"
+          },
+          "last_valid_word_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Valid Word Id"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "provider_id": {
+            "minLength": 1,
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "provider_kind": {
+            "$ref": "#/components/schemas/ProviderKind"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "score_calibrated": {
+            "title": "Score Calibrated",
+            "type": "boolean"
+          },
+          "sequence_number": {
+            "minimum": 0.0,
+            "title": "Sequence Number",
+            "type": "integer"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TrackingStatus"
+          },
+          "stream_start_ms": {
+            "minimum": 0.0,
+            "title": "Stream Start Ms",
+            "type": "integer"
+          },
+          "timings": {
+            "$ref": "#/components/schemas/ServerTimings"
+          },
+          "uncertainty_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UncertaintyReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "word_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Word Id"
+          }
+        },
+        "required": [
+          "session_id",
+          "sequence_number",
+          "status",
+          "position",
+          "word_id",
+          "last_valid_position",
+          "last_valid_word_id",
+          "score",
+          "score_calibrated",
+          "uncertainty_reason",
+          "error_code",
+          "events",
+          "provider_id",
+          "provider_kind",
+          "stream_start_ms",
+          "capture_start_ts",
+          "timings"
+        ],
+        "title": "TrackingUpdate",
+        "type": "object"
+      },
+      "UncertaintyReason": {
+        "description": "Why a decision is ``UNCERTAIN`` (required exactly when status is ``UNCERTAIN``).",
+        "enum": [
+          "NO_CANDIDATE",
+          "LOW_CONFIDENCE",
+          "LOW_MARGIN",
+          "IDENTICAL_AYAH_UNRESOLVED"
+        ],
+        "title": "UncertaintyReason",
+        "type": "string"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Contract only: every endpoint answers 501 until implemented (A2, A6, A11). Errors use ErrorBody.",
+    "title": "Noor-Al-Mushaf API v1 (A1 contract draft)",
+    "version": "0.1.0-a1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/anonymous-clients": {
+      "post": {
+        "operationId": "opt_in_api_v1_anonymous_clients_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptInResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: STORAGE_UNAVAILABLE"
+          }
+        },
+        "summary": "API-15: opt in to saving; returns a bearer token once",
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/api/v1/anonymous-clients/me": {
+      "delete": {
+        "operationId": "delete_client_api_v1_anonymous_clients_me_delete",
+        "parameters": [
+          {
+            "description": "`Bearer <token>` from API-15. Never sent in a URL (D-039).",
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`Bearer <token>` from API-15. Never sent in a URL (D-039).",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteClientResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: ANONYMOUS_TOKEN_INVALID"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: STORAGE_UNAVAILABLE"
+          }
+        },
+        "summary": "API-18: turn off and delete all saved data; the token stops working",
+        "tags": [
+          "privacy"
+        ]
+      },
+      "get": {
+        "operationId": "client_state_api_v1_anonymous_clients_me_get",
+        "parameters": [
+          {
+            "description": "`Bearer <token>` from API-15. Never sent in a URL (D-039).",
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`Bearer <token>` from API-15. Never sent in a URL (D-039).",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: ANONYMOUS_TOKEN_INVALID"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: STORAGE_UNAVAILABLE"
+          }
+        },
+        "summary": "API-16: whether saving is on, and the retention period",
+        "tags": [
+          "privacy"
+        ]
+      },
+      "patch": {
+        "operationId": "set_progress_enabled_api_v1_anonymous_clients_me_patch",
+        "parameters": [
+          {
+            "description": "`Bearer <token>` from API-15. Never sent in a URL (D-039).",
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`Bearer <token>` from API-15. Never sent in a URL (D-039).",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgressSettingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: ANONYMOUS_TOKEN_INVALID"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: VALIDATION_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: STORAGE_UNAVAILABLE"
+          }
+        },
+        "summary": "API-17: turn saving on or off (existing data is kept)",
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/api/v1/passages/{passage_id}": {
+      "get": {
+        "operationId": "get_passage_api_v1_passages__passage_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "passage_id",
+            "required": true,
+            "schema": {
+              "examples": [
+                "1:1-1:7"
+              ],
+              "pattern": "^[1-9][0-9]{0,2}:[1-9][0-9]{0,2}-[1-9][0-9]{0,2}:[1-9][0-9]{0,2}$",
+              "title": "Passage Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: PASSAGE_NOT_FOUND"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: INVALID_PASSAGE_ID, INVALID_PASSAGE_RANGE, OUT_OF_MVP_SCOPE"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: INTERNAL_ERROR"
+          }
+        },
+        "summary": "API-01: assembled canonical passage",
+        "tags": [
+          "content"
+        ]
+      }
+    },
+    "/api/v1/preferences": {
+      "get": {
+        "operationId": "get_preferences_api_v1_preferences_get",
+        "parameters": [
+          {
+            "description": "`Bearer <token>` from API-15. Never sent in a URL (D-039).",
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`Bearer <token>` from API-15. Never sent in a URL (D-039).",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: ANONYMOUS_TOKEN_INVALID"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: STORAGE_UNAVAILABLE"
+          }
+        },
+        "summary": "API-09: display preferences (text size, contrast)",
+        "tags": [
+          "preferences"
+        ]
+      },
+      "put": {
+        "operationId": "put_preferences_api_v1_preferences_put",
+        "parameters": [
+          {
+            "description": "`Bearer <token>` from API-15. Never sent in a URL (D-039).",
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`Bearer <token>` from API-15. Never sent in a URL (D-039).",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferencesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: ANONYMOUS_TOKEN_INVALID"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: VALIDATION_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: STORAGE_UNAVAILABLE"
+          }
+        },
+        "summary": "API-13: save display preferences",
+        "tags": [
+          "preferences"
+        ]
+      }
+    },
+    "/api/v1/reading-progress": {
+      "delete": {
+        "operationId": "delete_reading_progress_api_v1_reading_progress_delete",
+        "parameters": [
+          {
+            "description": "`Bearer <token>` from API-15. Never sent in a URL (D-039).",
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`Bearer <token>` from API-15. Never sent in a URL (D-039).",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteProgressResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: ANONYMOUS_TOKEN_INVALID"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: STORAGE_UNAVAILABLE"
+          }
+        },
+        "summary": "API-14: delete saved positions only (preferences and token stay)",
+        "tags": [
+          "progress"
+        ]
+      },
+      "get": {
+        "operationId": "list_reading_progress_api_v1_reading_progress_get",
+        "parameters": [
+          {
+            "description": "`Bearer <token>` from API-15. Never sent in a URL (D-039).",
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`Bearer <token>` from API-15. Never sent in a URL (D-039).",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProgressResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: ANONYMOUS_TOKEN_INVALID"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: STORAGE_UNAVAILABLE"
+          }
+        },
+        "summary": "API-07: saved positions (where you stopped) for this opted-in browser",
+        "tags": [
+          "progress"
+        ]
+      }
+    },
+    "/api/v1/recitation/sessions": {
+      "post": {
+        "operationId": "create_session_api_v1_recitation_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: PASSAGE_NOT_FOUND"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: INVALID_PASSAGE_ID, INVALID_PASSAGE_RANGE, OUT_OF_MVP_SCOPE, VALIDATION_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: PROVIDER_UNAVAILABLE"
+          }
+        },
+        "summary": "API-02: create a recitation session",
+        "tags": [
+          "recitation"
+        ]
+      }
+    },
+    "/api/v1/recitation/sessions/{session_id}": {
+      "get": {
+        "operationId": "get_session_api_v1_recitation_sessions__session_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: SESSION_NOT_FOUND"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "API-04: session state and last valid position",
+        "tags": [
+          "recitation"
+        ]
+      }
+    },
+    "/api/v1/recitation/sessions/{session_id}/audio": {
+      "post": {
+        "description": "200 only when the chunk was processed (POSITION_AVAILABLE, UNCERTAIN, WAITING, OFF_PASSAGE). Invalid audio: 400/415/422. Provider unavailable or timed out: 503. Unexpected processing failure: 500. Once the sequence number is accepted, error bodies carry `recitation` with the application status and the retained highlight.",
+        "operationId": "submit_audio_chunk_api_v1_recitation_sessions__session_id__audio_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Sequence-Number",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "X-Sequence-Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Stream-Start-Ms",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "X-Stream-Start-Ms",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Client monotonic-clock ms (performance.now()); echoed only",
+            "in": "header",
+            "name": "X-Capture-Start-Ts",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client monotonic-clock ms (performance.now()); echoed only",
+              "title": "X-Capture-Start-Ts"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "audio/L16;rate=16000;channels=1": {
+              "schema": {
+                "description": "16-bit linear PCM, big-endian (RFC 2586 audio/L16), 16 kHz, mono. Processed in memory only; never written to disk, database or logs.",
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackingUpdate"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: MISSING_HEADER, INVALID_HEADER, MALFORMED_AUDIO"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: SESSION_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: SESSION_NOT_ACTIVE, SESSION_PAUSED, SEQUENCE_GAP, DUPLICATE_SEQUENCE"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: PAYLOAD_TOO_LARGE"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: UNSUPPORTED_AUDIO_FORMAT"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: EMPTY_AUDIO, UNUSABLE_AUDIO"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: PREPROCESSING_FAILED, RECOGNITION_FAILED, ALIGNMENT_FAILED, TRACKING_FAILED, INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: PROVIDER_UNAVAILABLE, PROVIDER_TIMEOUT"
+          }
+        },
+        "summary": "API-03: submit one audio chunk (raw L16 body; never stored)",
+        "tags": [
+          "recitation"
+        ]
+      }
+    },
+    "/api/v1/recitation/sessions/{session_id}/end": {
+      "post": {
+        "operationId": "end_session_api_v1_recitation_sessions__session_id__end_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: SESSION_NOT_FOUND"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "API-05: end the session and discard all audio state",
+        "tags": [
+          "recitation"
+        ]
+      }
+    },
+    "/api/v1/recitation/sessions/{session_id}/pause": {
+      "post": {
+        "operationId": "pause_session_api_v1_recitation_sessions__session_id__pause_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: SESSION_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: SESSION_NOT_ACTIVE"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "API-11: deliberate user pause (status PAUSED; highlight kept)",
+        "tags": [
+          "recitation"
+        ]
+      }
+    },
+    "/api/v1/recitation/sessions/{session_id}/progress": {
+      "post": {
+        "operationId": "save_progress_api_v1_recitation_sessions__session_id__progress_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`Bearer <token>` from API-15. Never sent in a URL (D-039).",
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`Bearer <token>` from API-15. Never sent in a URL (D-039).",
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveProgressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingProgressItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: ANONYMOUS_TOKEN_INVALID"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: SESSION_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: PROGRESS_DISABLED"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: VALIDATION_ERROR, POSITION_NOT_VALIDATED"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: STORAGE_UNAVAILABLE"
+          }
+        },
+        "summary": "API-06: save the session's own server-confirmed position (where you stopped)",
+        "tags": [
+          "progress"
+        ]
+      }
+    },
+    "/api/v1/recitation/sessions/{session_id}/resume": {
+      "post": {
+        "operationId": "resume_session_api_v1_recitation_sessions__session_id__resume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: SESSION_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: SESSION_NOT_ACTIVE"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "API-12: resume after a deliberate pause (status WAITING)",
+        "tags": [
+          "recitation"
+        ]
+      }
+    },
+    "/api/v1/recitation/sessions/{session_id}/tajweed": {
+      "get": {
+        "operationId": "get_tajweed_api_v1_recitation_sessions__session_id__tajweed_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TajweedReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: SESSION_NOT_FOUND"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "API-19: Tajweed prototype results (unvalidated; needs real recognition)",
+        "tags": [
+          "recitation"
+        ]
+      }
+    },
+    "/api/v1/surahs": {
+      "get": {
+        "operationId": "list_surahs_api_v1_surahs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurahListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "error_code: INTERNAL_ERROR"
+          }
+        },
+        "summary": "API-10: Surah list with MVP-scope flag",
+        "tags": [
+          "content"
+        ]
+      }
+    }
+  }
+}

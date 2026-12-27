@@ -1,0 +1,88 @@
+# User Manual
+
+Noor-Al-Mushaf shows a Quran passage and follows your recitation, highlighting the word you have reached. This manual describes the prototype as it is on 2026-12-26.
+
+> **Important: this build does not listen to your recitation yet.** No speech-recognition model is connected. When the screen says **TEST MODE**, the highlighting comes from a prepared script that plays back whatever you say, or say nothing. It shows how the application behaves; it is not checking what you recite. A real recogniser will replace it once its evaluation is complete.
+
+## 1. Opening the application
+
+Open the address your administrator gave you (for a local setup, http://127.0.0.1:5173/). The page shows the list of available Surahs on the side and the reader in the middle. Nothing uses your microphone until you press **Start recitation**. Two sections can be opened above the reader: **Display and saving settings**, and **Microphone check**, which tests your microphone locally and sends nothing.
+
+## 2. Choosing what to read
+
+- **Presets:** **Al-Fatiha** (1:1–1:7) or **Juz 30** (78:1–114:6).
+- **One Surah:** pick it from the Surah selector. The 38 Surahs of the prototype's scope are listed (Al-Fatiha and Surahs 78–114), each with its number of Ayahs.
+
+The passage appears right to left in the Uthmani script, with a numbered marker after each Ayah. The text is the Tanzil Uthmani text, shown exactly as published; the application never changes it.
+
+Choosing another passage ends any recitation in progress and clears its highlight and marks.
+
+## 3. Reciting
+
+| Button | What it does |
+|---|---|
+| **Start recitation** | asks for microphone permission the first time, then starts a session for the passage on screen. After a failure it reads **Start a new session** |
+| **Pause** | stops the microphone completely (the browser's recording indicator turns off). The highlight stays where it was |
+| **Resume** | turns the microphone back on and continues the same session (**Try resuming again** if the microphone could not be reopened) |
+| **Stop** | ends the session and releases the microphone. The last highlight and any marks stay visible as a record |
+
+**What the highlight means:**
+- The highlighted word is the last **confirmed** position.
+- When the application is unsure, it says so and **keeps the last confirmed word**. It does not guess.
+- After Pause or Stop, the highlight may move one more word, because audio recorded just before the press is still being answered.
+
+Juz 30 is long; the reader scrolls to keep the highlighted word in view.
+
+## 4. Marked words
+
+The tracker may mark words in the passage (`D-041`):
+
+| Mark | Meaning |
+|---|---|
+| **Unclear match** (double underline) | a word was heard but did not match well |
+| **Not heard** (dashed underline) | the tracker moved past a word it did not hear |
+| **Went back** (dotted underline) | the recitation returned to an earlier word; the underline is on the word returned to |
+
+The list beside the reader shows each mark with the correct word from the Quran text. These marks are about **position only**. The application does not judge pronunciation or Tajweed. In TEST MODE the marks come from the script, not from you.
+
+## 5. When something goes wrong
+
+| Message (shortened) | What to do |
+|---|---|
+| Microphone access was blocked | allow the microphone for this site in the browser's settings, then try again |
+| No microphone was found / The microphone was disconnected | connect the microphone, then start again |
+| The microphone could not be opened | another application may be using it; close it, then try again |
+| The server is not responding | check that the server is running, then press **Try again** |
+| Connection problem … retrying | wait; the application retries by itself. If it then says "The connection to the server was lost", start a new session |
+| Speech recognition was briefly unavailable | nothing to do; it keeps listening |
+| Speech recognition is not responding | the session was ended; start a new one later |
+| No speech recognition is available on the server yet | the server has no recogniser configured; recitation can't start |
+| The server is busy: all recitation sessions are in use | try again in a few minutes |
+
+In every case the Quran text stays on screen, and the highlight stays on the last confirmed word.
+
+## 6. Display settings and saving your place
+
+**Display:** text size and contrast can be changed at any time. They are kept in this browser only, until you choose to save them.
+
+**Saving your place (optional).** Nothing is sent to the server for saving until you turn it on.
+- **Turning it on** creates an anonymous key in this browser. The server keeps your text size and contrast, plus, for each passage, the last confirmed word where you paused or stopped.
+- **When you come back** to that passage, a note shows where you stopped. The microphone does not start by itself.
+- **Pause saving** stops saving new positions and keeps what is already saved.
+- **Delete saved positions** removes your saved places and keeps saving switched on.
+- **Turn off and delete my data** deletes everything stored for you and the browser's key. The old key can't be used again.
+- Data unused for **90 days** is deleted automatically.
+
+**Never stored:** your voice or any audio, transcripts, or the Quran text itself. Your microphone audio is processed in memory and discarded.
+
+## 7. Phones and small screens
+
+The reader adapts to narrow screens. It has been checked in browser emulation at 375 × 812 and 390 px wide. It has not yet been checked on a physical phone.
+
+## 8. Limitations of this prototype
+
+- **No speech recognition yet (TEST MODE).**
+- No claims about accuracy: the 85% target has not been evaluated.
+- Passages: Al-Fatiha and Juz 30 only.
+- Not included: recitation audio playback, memorisation tools, Tajweed feedback, comparison with a reference Qari.
+- Tested in Chrome and Edge; not in Firefox or Safari.

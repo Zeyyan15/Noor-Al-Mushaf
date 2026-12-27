@@ -1,0 +1,71 @@
+/* Microphone check panel (A5). Matches the reader's panels. */
+
+.mic-panel {
+  max-width: 1200px;
+  margin: 1.5rem auto 0;
+  box-sizing: border-box;
+  width: calc(100% - 3rem);
+  padding: 1rem 1.25rem;
+  background: var(--reader-surface);
+  border: 1px solid var(--reader-border);
+  border-radius: 8px;
+}
+
+.mic-panel h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.mic-note,
+.mic-summary {
+  margin: 0.25rem 0;
+  color: var(--reader-muted);
+  font-size: 0.9rem;
+}
+
+.mic-state {
+  margin: 0.5rem 0;
+  font-weight: 600;
+}
+
+.mic-state-recording {
+  color: var(--reader-accent);
+}
+
+.mic-state-error {
+  color: var(--reader-error);
+}
+
+.mic-error {
+  margin: 0.25rem 0 0.5rem;
+  color: var(--reader-error);
+}
+
+.mic-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+.mic-buttons button {
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--reader-accent);
+  border-radius: 6px;
+  background: var(--reader-surface);
+  color: var(--reader-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.mic-buttons button:hover,
+.mic-buttons button:focus-visible {
+  background: #e9f4ef;
+}
+
+@media (max-width: 640px) {
+  .mic-panel {
+    margin: 0.75rem auto 0;
+    width: calc(100% - 1.5rem);
+  }
+}

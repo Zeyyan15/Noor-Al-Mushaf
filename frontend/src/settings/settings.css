@@ -1,0 +1,89 @@
+/* A11: display and saving settings panel. */
+.settings-panel {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--reader-border);
+  border-radius: 8px;
+  background: var(--reader-surface);
+  color: var(--reader-ink);
+}
+
+.settings-panel h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.settings-panel h3 {
+  margin: 0.9rem 0 0.4rem;
+  font-size: 1rem;
+}
+
+.settings-row,
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+}
+
+.settings-note {
+  margin: 0.4rem 0;
+  color: var(--reader-muted);
+  font-size: 0.9rem;
+}
+
+.settings-message {
+  margin: 0.5rem 0;
+}
+
+.settings-error {
+  margin: 0.5rem 0;
+  color: var(--reader-error);
+}
+
+.settings-confirm {
+  margin: 0.6rem 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--reader-error);
+  border-radius: 6px;
+}
+
+.settings-panel button.danger {
+  border-color: var(--reader-error);
+  color: var(--reader-error);
+}
+
+.saved-list {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.saved-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--reader-border);
+}
+
+.app-shell {
+  min-height: 100vh;
+  background: var(--reader-page);
+  color: var(--reader-ink);
+}
+
+/* Same width and centring as the recitation, microphone and reader panels. */
+.settings-details {
+  max-width: 1200px;
+  margin: 1rem auto 0;
+  width: calc(100% - 3rem);
+  box-sizing: border-box;
+}
+
+.settings-details > summary {
+  cursor: pointer;
+  margin: 0 0 0.5rem;
+}

@@ -1,0 +1,10 @@
+{
+  "name": "drill_provider_timeout",
+  "description": "DEVELOPMENT/TEST ONLY. A10 failure drill: one step takes 2.5 s, longer than the 2 s provider timeout, so the server answers PROVIDER_TIMEOUT and keeps the highlight. A timed-out stream is replaced, so the script then starts again from its first step (A7). Not speech recognition.",
+  "advance_on": "voice",
+  "steps": [
+    {"recite": "1:1-1:2", "per_chunk": 1},
+    {"say": ["1:3:1"], "delay_ms": 2500},
+    {"recite": "1:3-1:7", "per_chunk": 1}
+  ]
+}
