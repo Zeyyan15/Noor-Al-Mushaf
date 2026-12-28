@@ -184,6 +184,10 @@ IMPLEMENTED_API_PATHS = {
     "/api/v1/preferences",
     "/api/v1/anonymous-clients",
     "/api/v1/anonymous-clients/me",
+    # Recitation Library (D-057): read-only reference recordings.
+    "/api/v1/library/surahs",
+    "/api/v1/library/surahs/{surah}",
+    "/api/v1/library/surahs/{surah}/recordings/{moshaf_id}/audio",
 }
 """Endpoints implemented so far (A2, A6, A11). Extend this set as later milestones land."""
 

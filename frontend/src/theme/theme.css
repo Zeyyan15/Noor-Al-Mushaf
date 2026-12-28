@@ -1738,3 +1738,183 @@ body {
 .live-status-head {
   flex-wrap: wrap;
 }
+
+/* ===== D-056/D-057: Surah browser, Recitation Library, live meter and activity ===== */
+.small { font-size: 0.82rem; }
+.notice {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--info-soft);
+  color: var(--info);
+  border: 1px solid color-mix(in srgb, var(--info) 25%, transparent);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.chip {
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink-2);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.chip:hover { border-color: var(--emerald-700); color: var(--emerald-800); }
+.link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--emerald-700);
+  cursor: pointer;
+  text-align: inherit;
+}
+.link-btn:hover { text-decoration: underline; }
+
+.surah-browser { display: grid; gap: 10px; margin-top: 14px; }
+.surah-search { display: grid; gap: 6px; font-size: 0.85rem; color: var(--ink-2); font-weight: 600; }
+.surah-search input {
+  font: inherit;
+  font-weight: 400;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+}
+.surah-search input:focus { outline: 2px solid var(--emerald-600); outline-offset: 1px; }
+.surah-browser-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  max-height: 52vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.stage-live .surah-browser-list { max-height: 240px; }
+.surah-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+.surah-row:hover { background: var(--surface-2); }
+.surah-row.is-selected { background: var(--emerald-50); border-color: var(--emerald-700); }
+.surah-row-num {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--gold) 60%, transparent);
+  color: var(--emerald-800);
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.surah-row-names { display: grid; min-width: 0; }
+.surah-row-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.surah-row-meta { font-size: 0.78rem; color: var(--muted); }
+.surah-row-ar { font-family: var(--quran-font); font-size: 1.25rem; color: var(--emerald-800); }
+.surah-browser-empty { color: var(--muted); padding: 8px; }
+
+/* Recitation Library */
+.library { display: grid; grid-template-columns: minmax(260px, 360px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.library-surahs { position: sticky; top: calc(var(--topbar-h) + 12px); display: grid; gap: 12px; }
+.library-quick { display: flex; gap: 8px; flex-wrap: wrap; }
+.library-list { max-height: 60vh; }
+.library-detail { display: grid; gap: 16px; }
+.library-title-ar { font-family: var(--quran-font); font-size: 2rem; color: var(--emerald-800); }
+.reciter-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.reciter {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  background: var(--surface);
+  display: grid;
+  gap: 10px;
+}
+.reciter.is-open { border-color: var(--emerald-700); box-shadow: var(--shadow-2); }
+.reciter-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.reciter-name { margin: 0; font-weight: 650; }
+.reciter-meta { margin: 2px 0 0; font-size: 0.82rem; color: var(--muted); }
+.reciter-ar { font-family: var(--quran-font); font-size: 1.15rem; color: var(--ink-2); }
+.reciter-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.library-source { border-top: 1px solid var(--line); padding-top: 10px; margin: 0; }
+
+.ref-player { display: grid; gap: 10px; padding: 12px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.ref-player-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.ref-player-reciter { margin: 0; font-weight: 650; color: var(--emerald-900); }
+.ref-player-meta { margin: 2px 0 0; font-size: 0.8rem; color: var(--muted); }
+.ref-player-ar { font-family: var(--quran-font); font-size: 1.05rem; color: var(--ink-2); }
+.ref-player audio { width: 100%; height: 40px; }
+.ref-player-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ref-player-pos { font-size: 0.85rem; color: var(--ink-2); font-variant-numeric: tabular-nums; margin-left: auto; }
+.ref-player-status { margin: 0; font-size: 0.88rem; color: var(--ink-2); }
+.ref-player-status.is-error { color: var(--danger); }
+
+/* Live meter, stages and activity */
+.live-meter { display: grid; gap: 14px; }
+.input-level { display: grid; gap: 6px; }
+.input-level-head { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; color: var(--ink-2); }
+.input-level-value { font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.input-level-bar { height: 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; }
+.input-level-bar > span { display: block; height: 100%; background: var(--emerald-600); transition: width 0.25s linear; }
+.input-level-bar.is-quiet > span { background: var(--warn); }
+.input-level-hint { margin: 0; font-size: 0.82rem; color: var(--warn); }
+.input-level-time { margin: 0; font-size: 0.78rem; color: var(--muted); }
+.pipeline { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pipeline-stage {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.pipeline-stage.is-active { border-color: var(--emerald-700); background: var(--emerald-50); }
+.pipeline-stage.is-done .pipeline-label::after { content: " ✓"; color: var(--emerald-700); }
+.pipeline-label { font-size: 0.8rem; font-weight: 650; color: var(--ink); }
+.pipeline-detail { font-size: 0.78rem; color: var(--muted); }
+.reference-card { display: grid; gap: 10px; }
+.activity { display: grid; gap: 10px; }
+.activity-list { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow-y: auto; display: grid; gap: 2px; }
+.activity-item {
+  display: grid;
+  grid-template-columns: 52px 120px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+.activity-item:nth-child(odd) { background: var(--surface-2); }
+.activity-time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.activity-kind { font-weight: 650; }
+.activity-position_available .activity-kind { color: var(--emerald-700); }
+.activity-uncertain .activity-kind, .activity-off_passage .activity-kind { color: var(--warn); }
+.activity-rejected .activity-kind, .activity-processing_error .activity-kind { color: var(--danger); }
+.activity-ar { font-family: var(--quran-font); font-size: 1.1rem; }
+
+@media (max-width: 900px) {
+  .library { grid-template-columns: minmax(0, 1fr); }
+  .library-surahs { position: static; }
+  .library-list { max-height: 40vh; }
+}
+@media (max-width: 480px) {
+  .pipeline { grid-template-columns: minmax(0, 1fr); }
+  .activity-item { grid-template-columns: 44px 96px minmax(0, 1fr); }
+}

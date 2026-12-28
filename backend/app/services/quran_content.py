@@ -10,9 +10,11 @@ source itself, never rebuilds word IDs and never alters display text:
 - ``assemble_passage()`` builds every passage (positions, word IDs, ``D-016``);
 - ``is_mvp_surah()`` defines the MVP scope (``D-003``).
 
-Normalised matching text (``text_norm``) is never returned. Surah names are not
-returned: the canonical source contains none and no sourced metadata file is
-approved.
+Normalised matching text (``text_norm``) is never returned. Surah names come from
+the checked Tanzil metadata (``surah_metadata``, D-056), never from the canonical text.
+
+Scope (D-056): any range inside one Surah can be read, for all 114 Surahs; ranges
+that span Surahs, and every recitation session, stay within the MVP scope (D-003).
 """
 
 from __future__ import annotations
@@ -24,12 +26,20 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 from backend.app.api.v1.schemas import (
+    NameSource,
     PassageAyahOut,
     PassageResponse,
     PassageWordOut,
     SurahListResponse,
     SurahSummary,
     TextSource,
+)
+from backend.app.services.surah_metadata import (
+    SOURCE_LICENCE,
+    SOURCE_NAME,
+    SOURCE_VERSION,
+    SurahName,
+    load_surah_names,
 )
 from ml.data.quran_parser import (
     AyahRecord,
@@ -66,6 +76,7 @@ class QuranCorpus:
     segmentations: tuple[AyahWordSegmentation, ...]
     surah_ayah_counts: dict[int, int]
     segmentation_by_coord: dict[tuple[int, int], AyahWordSegmentation]
+    surah_names: dict[int, SurahName]
 
 
 CorpusLoader = Callable[[], tuple[Sequence[AyahRecord], QuranVerificationSummary]]
@@ -82,6 +93,7 @@ def load_corpus(loader: CorpusLoader = parse_quran_file) -> QuranCorpus:
         segmentations=tuple(segmentations),
         surah_ayah_counts=surah_ayah_counts,
         segmentation_by_coord=by_coord,
+        surah_names=load_surah_names(surah_ayah_counts),
     )
 
 
@@ -125,22 +137,33 @@ class QuranContentService:
 
     def list_surahs(self) -> SurahListResponse:
         corpus = self._get_corpus()
+        names = corpus.surah_names
         return SurahListResponse(
             surahs=[
                 SurahSummary(
                     surah_number=surah,
                     ayah_count=count,
                     in_mvp_scope=is_mvp_surah(surah),
+                    name_arabic=names[surah].name_arabic if names else None,
+                    name_transliterated=names[surah].name_transliterated if names else None,
+                    name_english=names[surah].name_english if names else None,
+                    revelation_place=names[surah].revelation_place if names else None,  # type: ignore[arg-type]
                 )
                 for surah, count in sorted(corpus.surah_ayah_counts.items())
             ],
             source=self._source(corpus),
+            name_source=(
+                NameSource(name=SOURCE_NAME, version=SOURCE_VERSION, licence=SOURCE_LICENCE)
+                if names
+                else None
+            ),
         )
 
     def get_passage(self, passage_id: str) -> PassageResponse:
+        """API-01 (reading). D-056: any range inside one Surah, for all 114 Surahs."""
         bounds = parse_passage_id(passage_id)
         corpus = self._get_corpus()
-        self._check_range(corpus, *bounds)
+        self._check_range(corpus, *bounds, reading=True)
         return self._passage_cache(bounds)
 
     def segmentations(self) -> tuple[AyahWordSegmentation, ...]:
@@ -163,7 +186,13 @@ class QuranContentService:
 
     @staticmethod
     def _check_range(
-        corpus: QuranCorpus, start_surah: int, start_ayah: int, end_surah: int, end_ayah: int
+        corpus: QuranCorpus,
+        start_surah: int,
+        start_ayah: int,
+        end_surah: int,
+        end_ayah: int,
+        *,
+        reading: bool = False,
     ) -> None:
         if (end_surah, end_ayah) < (start_surah, start_ayah):
             raise ContentError(
@@ -174,10 +203,13 @@ class QuranContentService:
                 raise ContentError(
                     ErrorCode.PASSAGE_NOT_FOUND, f"Ayah {surah}:{ayah} does not exist"
                 )
+        if reading and start_surah == end_surah:
+            return  # D-056: one Surah can always be read
         if not all(is_mvp_surah(s) for s in range(start_surah, end_surah + 1)):
             raise ContentError(
                 ErrorCode.OUT_OF_MVP_SCOPE,
-                "Only Al-Fatiha (Surah 1) and Juz 30 (Surahs 78-114) are supported",
+                "Only Al-Fatiha (Surah 1) and Juz 30 (Surahs 78-114) are supported"
+                + (" for passages that span Surahs" if reading else " for live recitation"),
             )
 
     def _build_passage(self, bounds: tuple[int, int, int, int]) -> PassageResponse:

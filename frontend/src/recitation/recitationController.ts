@@ -33,6 +33,7 @@
 
 import type {
   ErrorCode,
+  UncertaintyReason,
   PassageId,
   SessionResponse,
   TajweedReport,
@@ -111,6 +112,52 @@ export interface RecitationSnapshot {
   stats: SessionStats;
   /** API-19 Tajweed prototype report, fetched after Pause and after Stop. */
   tajweed: TajweedState;
+  /** Loudness of the last captured chunk (RMS, dBFS), measured from the real microphone samples. */
+  inputLevelDb: number | null;
+  /** What the server answered, newest last: status changes, confirmations and rejections only. */
+  activity: readonly ActivityEvent[];
+}
+
+/** One entry of the recognition activity log (always a server answer; never computed here). */
+export interface ActivityEvent {
+  sequence: number;
+  /** Seconds into the recording when the chunk started. */
+  atS: number;
+  kind: TrackingStatus | "REJECTED";
+  wordId: string | null;
+  position: number | null;
+  reason: UncertaintyReason | null;
+  errorCode: ErrorCode | null;
+}
+
+export const ACTIVITY_LIMIT = 300;
+
+/** RMS level in dBFS of an L16 big-endian chunk (-Infinity for digital silence). */
+export function chunkLevelDb(body: ArrayBuffer): number {
+  const view = new DataView(body);
+  const n = Math.floor(body.byteLength / 2);
+  if (n === 0) return -Infinity;
+  let sum = 0;
+  for (let i = 0; i < n; i += 1) {
+    const v = view.getInt16(i * 2, false) / 32768;
+    sum += v * v;
+  }
+  const rms = Math.sqrt(sum / n);
+  return rms === 0 ? -Infinity : 20 * Math.log10(rms);
+}
+
+/** Adds an answer to the log when it says something new (a status change or a confirmation). */
+export function nextActivity(log: readonly ActivityEvent[], event: ActivityEvent): readonly ActivityEvent[] {
+  const last = log[log.length - 1];
+  const changed =
+    last === undefined ||
+    event.kind === "POSITION_AVAILABLE" ||
+    event.kind === "REJECTED" ||
+    last.kind !== event.kind ||
+    last.reason !== event.reason;
+  if (!changed) return log;
+  const next = [...log, event];
+  return next.length > ACTIVITY_LIMIT ? next.slice(next.length - ACTIVITY_LIMIT) : next;
 }
 
 export interface SessionStats {
@@ -172,6 +219,8 @@ export const initialSnapshot: RecitationSnapshot = {
   reconnecting: false,
   stats: emptyStats(),
   tajweed: { kind: "none" },
+  inputLevelDb: null,
+  activity: [],
 };
 
 const SESSION_GONE: ReadonlySet<ErrorCode> = new Set<ErrorCode>(["SESSION_NOT_FOUND", "SESSION_NOT_ACTIVE"]);
@@ -460,7 +509,10 @@ export class RecitationController {
     if (generation !== this.generation) return;
     const counts = { ...this.snap.counts, captured: this.snap.counts.captured + 1 };
     const stats = this.snap.stats;
-    this.update({ stats: { ...stats, audioSeconds: stats.audioSeconds + chunk.body.byteLength / 32000 } });
+    this.update({
+      stats: { ...stats, audioSeconds: stats.audioSeconds + chunk.body.byteLength / 32000 },
+      inputLevelDb: chunkLevelDb(chunk.body),
+    });
     if (this.stopped) {
       this.update({ counts: { ...counts, unconfirmed: counts.unconfirmed + 1 } });
       return;
@@ -552,6 +604,15 @@ export class RecitationController {
           confirmed,
           latestStatus: outcome.body.status,
           counts: { ...counts, confirmed: counts.confirmed + 1 },
+          activity: nextActivity(this.snap.activity, {
+            sequence: outcome.body.sequence_number,
+            atS: op.chunk.streamStartMs / 1000,
+            kind: status,
+            wordId: status === "POSITION_AVAILABLE" ? outcome.body.word_id : null,
+            position: status === "POSITION_AVAILABLE" ? outcome.body.position : null,
+            reason: outcome.body.uncertainty_reason ?? null,
+            errorCode: null,
+          }),
         });
       } else if (outcome.kind === "error" && outcome.error.recitation?.sequence_number === op.chunk.index) {
         // Received and consumed by the server, but not processed successfully.
@@ -560,6 +621,15 @@ export class RecitationController {
           counts: { ...counts, rejected: counts.rejected + 1 },
           latestStatus: outcome.error.recitation.status, // the confirmed position is kept
           lastRejection: { sequence: op.chunk.index, errorCode: code, message: describeRejection(code) },
+          activity: nextActivity(this.snap.activity, {
+            sequence: op.chunk.index,
+            atS: op.chunk.streamStartMs / 1000,
+            kind: "REJECTED",
+            wordId: null,
+            position: null,
+            reason: null,
+            errorCode: code,
+          }),
         });
         this.providerFailures = PROVIDER_FAILURE_CODES.has(code) ? this.providerFailures + 1 : 0;
         this.consecutiveRejections += 1;

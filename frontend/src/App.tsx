@@ -3,6 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } fr
 import type { PassageId } from "./api/contracts.ts";
 import MicCapturePanel from "./audio/MicCapturePanel.tsx";
 import "./audio/audio.css";
+import RecitationLibrary, { ReferencePlayer, type ReferenceChoice } from "./library/RecitationLibrary.tsx";
+import { ActivityLog, InputLevel, PipelineStages } from "./live/LiveExtras.tsx";
+import { AL_FATIHA_SURAH, JUZ_30_FIRST_SURAH, JUZ_30_LAST_SURAH } from "./reader/passageModel.ts";
 import QuranReader, { type OpenRequest, type SavedPosition } from "./reader/QuranReader.tsx";
 import "./reader/reader.css";
 import { trackingSummary } from "./recitation/liveHighlight.ts";
@@ -43,6 +46,23 @@ const browserHttp = (input: string, init?: RequestInit) => fetch(input, init);
 const hasWindow = typeof window !== "undefined";
 
 /** Read a rendered word span (the reader's own data attributes; nothing is computed). */
+/** Live recitation scope (D-003): every Surah in the passage is Al-Fatiha or in Juz 30. */
+export function isRecitablePassage(passageId: string | null): boolean {
+  const m = passageId ? /^(\d+):\d+-(\d+):\d+$/.exec(passageId) : null;
+  if (!m) return false;
+  for (let s = Number(m[1]); s <= Number(m[2]); s += 1) {
+    if (s !== AL_FATIHA_SURAH && (s < JUZ_30_FIRST_SURAH || s > JUZ_30_LAST_SURAH)) return false;
+  }
+  return true;
+}
+
+/** Surahs a passage ID covers. */
+function passageSurahs(passageId: string | null): number[] {
+  const m = passageId ? /^(\d+):\d+-(\d+):\d+$/.exec(passageId) : null;
+  if (!m) return [];
+  return Array.from({ length: Number(m[2]) - Number(m[1]) + 1 }, (_, i) => Number(m[1]) + i);
+}
+
 function wordFromElement(el: Element | null): SelectedWord | null {
   const span = el?.closest?.(".word[data-word-id]");
   const passage = span?.closest(".passage[data-passage-id]");
@@ -183,13 +203,19 @@ export default function App() {
   const [openRequest, setOpenRequest] = useState<OpenRequest | null>(null);
   const nonce = useRef(0);
   const openPassage = useCallback(
-    (id: string) => {
+    (id: string, target: Route = "reader") => {
       nonce.current += 1;
       setOpenRequest({ passageId: id, nonce: nonce.current });
-      navigate("reader");
+      navigate(target);
     },
     [navigate],
   );
+  // D-057: the expert recording chosen in the Recitation Library as a practice reference.
+  const [reference, setReference] = useState<ReferenceChoice | null>(null);
+  const recitable = isRecitablePassage(passageId);
+  const referenceHere = reference !== null && passageSurahs(passageId).includes(reference.surah);
+  const wordText = (wordId: string): string | null =>
+    document.querySelector(`.passage [data-word-id="${wordId}"]`)?.textContent ?? null;
 
   const saved = controller.savedFor(passageId);
   const savedPosition: SavedPosition | null = saved
@@ -290,6 +316,13 @@ export default function App() {
             onOpenPassage={openPassage}
           />
         ) : null}
+        {route === "library" ? (
+          <RecitationLibrary
+            reference={reference}
+            onUseReference={setReference}
+            onPractise={(id) => openPassage(id, "live")}
+          />
+        ) : null}
         {route === "tajweed" ? <TajweedPage snapshot={snapshot} onShowWord={showWord} /> : null}
         {route === "progress" ? (
           <ProgressPage
@@ -335,7 +368,45 @@ export default function App() {
         <div className={`stage stage-${route}`}>
           <section className="live-console" hidden={route !== "live"} aria-label="Recitation controls">
             <LiveStatusCard recording={recording} snapshot={snapshot} currentWord={currentWord} />
-            <RecitationPanel passageId={passageId} onSnapshot={setSnapshot} />
+            <div className="card live-meter">
+              <InputLevel snapshot={snapshot} />
+              <PipelineStages snapshot={snapshot} />
+            </div>
+            {passageId !== null && !recitable ? (
+              <div className="notice" role="note">
+                Live recitation supports Al-Fatiha and Juz 30 (Surahs 78–114). This Surah can be read and, where a
+                recording exists, listened to in the Recitation Library.
+              </div>
+            ) : null}
+            <RecitationPanel passageId={recitable ? passageId : null} onSnapshot={setSnapshot} />
+            <section className="card reference-card" aria-label="Reference recitation">
+              <div className="card-head">
+                <h2>Reference recitation</h2>
+                <button type="button" className="btn btn-small" onClick={() => navigate("library")}>
+                  {reference ? "Change" : "Choose a Qari"}
+                </button>
+              </div>
+              {reference && referenceHere ? (
+                <>
+                  <p className="muted small">
+                    Listen before or between attempts. Pause the reference while you recite, so the microphone hears only
+                    you.
+                  </p>
+                  <ReferencePlayer choice={reference} compact />
+                </>
+              ) : reference ? (
+                <p className="muted small">
+                  Your reference is {reference.recording.reciter_english_name}, {reference.surahLabel}, which is not in
+                  the passage on screen. You are practising independently.
+                </p>
+              ) : (
+                <p className="muted small">
+                  Practising independently. Choose a reciter in the Recitation Library to listen to a reference for this
+                  Surah.
+                </p>
+              )}
+            </section>
+            <ActivityLog snapshot={snapshot} wordText={wordText} onShowWord={showWord} />
           </section>
           <section className="reader-slot" hidden={!readerVisible} aria-label="Quran text">
             <div className="reader-toolbar" role="toolbar" aria-label="Reader tools">

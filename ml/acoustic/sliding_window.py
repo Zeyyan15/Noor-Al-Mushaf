@@ -19,6 +19,8 @@ only; nothing is logged or written.
 
 from __future__ import annotations
 
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -48,6 +50,8 @@ class SlidingWindowCtc:
         *,
         left_context_s: float,
         min_step_s: float = 0.0,
+        max_step_s: float = 0.0,
+        clock: Callable[[], float] = time.perf_counter,
     ) -> None:
         if not left_context_s >= 0:
             raise ValueError("left_context_s must be >= 0")
@@ -58,6 +62,13 @@ class SlidingWindowCtc:
         self._context = int(round(left_context_s * SAMPLE_RATE_HZ))
         # CPU limit: run the model only once this much new audio has arrived (0: every push).
         self._min_step = int(round(min_step_s * SAMPLE_RATE_HZ))
+        # Adaptive pacing (D-058, live use): if one model run takes most of the step's
+        # real-time length, the step grows (up to max_step_s) so processing keeps up with
+        # the audio instead of building a backlog; it shrinks back when there is headroom.
+        # It changes only how often the model runs, never what is confirmed.
+        self._max_step = max(self._min_step, int(round(max_step_s * SAMPLE_RATE_HZ)))
+        self._step = self._min_step
+        self._clock = clock
         self._pending = 0
         self.buffer = np.zeros(0, dtype=np.int16)
         self.total_samples = 0
@@ -70,17 +81,19 @@ class SlidingWindowCtc:
         window = np.concatenate([self.buffer, new])[-keep:] if keep else new[:0]
         self.buffer = window
         self.total_samples += int(new.size)
-        if self._pending < self._min_step:
+        if self._pending < self._step:
             return WindowStep(None, 0)  # wait for more audio (bounded: one step)
         shift_ms = self._model.info.frame_shift_ms
         expected_total = int(self.total_samples // (SAMPLE_RATE_HZ * shift_ms / 1000.0))
         due = expected_total - self.emitted_frames
         if due <= 0:
             return WindowStep(None, 0)
+        started = self._clock()
         try:
             rows = np.asarray(self._model.log_probs(window.astype(np.float32) / 32768.0))
         except Exception as exc:  # never echo audio in the error
             raise WindowInferenceError(type(exc).__name__) from None
+        self._adapt(self._clock() - started, self._pending)
         if rows.ndim != 2 or rows.shape[0] == 0 or not np.all(np.isfinite(rows)):
             raise WindowInferenceError("unusable model output")
         take = min(due, rows.shape[0])
@@ -94,6 +107,21 @@ class SlidingWindowCtc:
         self.emitted_frames = expected_total
         self._pending = 0
         return WindowStep(posteriors, int(window.size))
+
+    @property
+    def step_s(self) -> float:
+        """The current step in seconds (equals min_step_s unless adaptive pacing raised it)."""
+        return self._step / SAMPLE_RATE_HZ
+
+    def _adapt(self, elapsed_s: float, audio_samples: int) -> None:
+        if self._max_step <= self._min_step or audio_samples <= 0:
+            return
+        audio_s = audio_samples / SAMPLE_RATE_HZ
+        if elapsed_s > 0.8 * audio_s:  # too little headroom: run less often
+            target = int(round(elapsed_s / 0.6 * SAMPLE_RATE_HZ))
+            self._step = min(self._max_step, max(self._step, target))
+        elif elapsed_s < 0.5 * audio_s:  # plenty of headroom: back toward the minimum
+            self._step = max(self._min_step, int(self._step * 0.8))
 
     def discard(self) -> None:
         self.buffer = np.zeros(0, dtype=np.int16)

@@ -86,6 +86,9 @@ def ctc_streaming_settings(environ: Mapping[str, str] | None = None) -> Streamin
         left_context_s=float(env.get("CTC_LEFT_CONTEXT_S", "2.0")),
         max_chunk_s=1.0,
         min_step_s=float(env.get("CTC_MIN_STEP_S", "2.5")),
+        # D-058: the step may grow to 5 s when the computer falls behind (browser and
+        # model share two CPU cores), instead of the session building a backlog.
+        max_step_s=float(env.get("CTC_MAX_STEP_S", "5.0")),
     )
 
 

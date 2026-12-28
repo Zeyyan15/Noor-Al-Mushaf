@@ -12,14 +12,15 @@ import { tajweedTally } from "../recitation/TajweedPanel.tsx";
 
 // -- routes ---------------------------------------------------------------------------
 
-export const ROUTES = ["dashboard", "reader", "live", "tajweed", "progress", "settings"] as const;
+export const ROUTES = ["dashboard", "reader", "library", "live", "tajweed", "progress", "settings"] as const;
 export type Route = (typeof ROUTES)[number];
 
 export const ROUTE_LABELS: Record<Route, string> = {
   dashboard: "Dashboard",
   reader: "Quran Reader",
+  library: "Recitation Library",
   live: "Live Recitation",
-  tajweed: "Tajweed Practice",
+  tajweed: "Tajweed Feedback",
   progress: "Learning Progress",
   settings: "Settings",
 };
@@ -27,6 +28,7 @@ export const ROUTE_LABELS: Record<Route, string> = {
 export const ROUTE_DESCRIPTIONS: Record<Route, string> = {
   dashboard: "Your reading and recitation at a glance",
   reader: "Read the Quran in Uthmani script",
+  library: "Listen to expert recitations stored on this computer",
   live: "Recite and follow the highlighted word",
   tajweed: "Supported Tajweed checks and their results",
   progress: "Sessions and saved reading positions",

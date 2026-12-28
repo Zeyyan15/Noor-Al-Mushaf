@@ -105,3 +105,24 @@ The application adapts to narrow screens: the sidebar becomes a menu and a botto
 - Passages: Al-Fatiha and Juz 30 only.
 - Not included: recitation audio playback, memorisation tools, Tajweed feedback, comparison with a reference Qari.
 - Tested in Chrome and Edge; not in Firefox or Safari.
+
+## Recitation Library (D-057)
+
+1. Open **Recitation Library** in the sidebar.
+2. Type a Surah name or number (for example `81` or `Takwir`), or press **Juz 30**.
+3. Choose the Surah. The reciters whose recordings are stored on this computer are listed with their style.
+4. Press **Listen**, then **Play recording**. Use **Pause**, **Resume**, **Stop** or the slider to seek. The current Ayah is shown.
+5. Press **Use for practice** to play this recording from the Live Recitation page. Pause it while you recite, so the microphone hears only you.
+
+Only part of the dataset is kept on this computer (mainly Juz 30), so most Surahs outside Juz 30 show "No recording on this computer". Recordings are for non-commercial academic research only (D-043) and never leave this computer.
+
+## Reading any Surah (D-056)
+
+The Quran Reader lists all 114 Surahs with their names. Live recitation supports Al-Fatiha and Juz 30; other Surahs can be read and listened to.
+
+## Live Recitation screen
+
+- **Microphone level** is measured from your real microphone every 0.5 s. If it shows "Very quiet", move closer.
+- **Audio captured → Being processed → Recitation heard → Word confirmed** shows where your recitation is in the pipeline.
+- **Recognition activity** lists every server answer that changed something: confirmed words (click to see the word), uncertain answers with their reason, and chunks that could not be processed. These are position events, not pronunciation or Tajweed judgements.
+- On a slow computer the model runs less often (every 2.5–5 s), so the highlight may follow a few seconds behind you rather than stopping (D-058).

@@ -18,9 +18,9 @@
 // each flagged word's canonical text as the correct reading. Marks are position
 // events from the tracker, never a pronunciation or Tajweed judgement (D-007).
 
-import { memo, useCallback, useEffect, useMemo, useReducer, useRef } from "react";
+import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 
-import type { PassageId, SurahSummary } from "../api/contracts.ts";
+import type { PassageId } from "../api/contracts.ts";
 import { ApiError, fetchPassage, fetchSurahs, type FetchLike } from "../api/client.ts";
 import {
   buildPassagePresets,
@@ -242,7 +242,7 @@ export function ReaderView({
         {surahs.status === "ready" && (
           <>
             <PassagePicker presets={presets} selectedKey={selectedKey} onSelect={onSelectPreset} />
-            <SurahList surahs={surahs.data.surahs} />
+            <SurahBrowser presets={surahPresets} selectedKey={selectedKey} onSelect={onSelectPreset} />
           </>
         )}
       </aside>
@@ -357,36 +357,76 @@ export function SurahSelector({ presets, selectedKey, onSelect }: SurahSelectorP
         </option>
         {presets.map((preset) => (
           <option key={preset.key} value={preset.key} data-passage-id={preset.passageId}>
-            {`${preset.label} · ${preset.ayahCount} Ayahs`}
+            {`${preset.label} · ${preset.ayahCount} Ayahs${preset.recitable === false ? " · reading only" : ""}`}
           </option>
         ))}
       </select>
-      <p className="surah-selector-note">Al-Fatiha and Surahs 78–114 are available. Surah names are not shown yet.</p>
+      <p className="surah-selector-note">
+        All 114 Surahs can be read. Live recitation supports Al-Fatiha and Juz 30 (Surahs 78–114).
+      </p>
     </div>
   );
 }
 
-/** In-scope Surahs by number and Ayah count. Names need an approved source, so none are shown. */
-export function SurahList({ surahs }: { surahs: readonly SurahSummary[] }) {
-  const inScope = surahs.filter((s) => s.in_mvp_scope);
-  const outOfScope = surahs.length - inScope.length;
+/** Matches a Surah by number, transliterated or English name, or Arabic name (as the server sent them). */
+export function matchesSurah(preset: PassagePreset, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (q === "") return true;
+  const n = String(preset.surahNumbers[0]);
+  if (/^\d+$/.test(q)) return n.startsWith(q);
+  // Transliterations vary ("Ikhlas", "Al-Ikhlaas"): ignore case, punctuation and doubled letters.
+  const fold = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[^a-z\u0600-\u06ff]/g, "")
+      .replace(/(.)\1+/g, "$1");
+  const fq = fold(q);
+  return [preset.label, preset.nameEnglish ?? "", preset.nameArabic ?? ""].some((t) => fold(t).includes(fq));
+}
+
+/** D-056: all 114 Surahs with names from the server, searchable; a click opens the Surah. */
+export function SurahBrowser({ presets, selectedKey, onSelect }: SurahSelectorProps) {
+  const [query, setQuery] = useState("");
+  const shown = presets.filter((p) => matchesSurah(p, query));
   return (
-    <div className="surah-list">
-      <h3>Available Surahs</h3>
-      <ul>
-        {inScope.map((s) => (
-          <li key={s.surah_number} data-surah-number={s.surah_number}>
-            <span className="surah-number">Surah {s.surah_number}</span>
-            <span className="surah-ayahs">{s.ayah_count} Ayahs</span>
+    <div className="surah-browser">
+      <label className="surah-search">
+        <span>Find a Surah</span>
+        <input
+          type="search"
+          placeholder="Name or number, e.g. 112 or Ikhlas"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </label>
+      <ul className="surah-browser-list" aria-label="All Surahs">
+        {shown.map((p) => (
+          <li key={p.key}>
+            <button
+              type="button"
+              className={p.key === selectedKey ? "surah-row is-selected" : "surah-row"}
+              aria-pressed={p.key === selectedKey}
+              data-surah-key={p.key}
+              onClick={() => onSelect(p)}
+            >
+              <span className="surah-row-num">{p.surahNumbers[0]}</span>
+              <span className="surah-row-names">
+                <span className="surah-row-name">{p.label.replace(/^Surah \d+ · /, "") || p.label}</span>
+                <span className="surah-row-meta">
+                  {p.nameEnglish ? `${p.nameEnglish} · ` : ""}
+                  {p.ayahCount} Ayahs{p.recitable ? "" : " · reading only"}
+                </span>
+              </span>
+              {p.nameArabic ? (
+                <span className="surah-row-ar" lang="ar" dir="rtl">
+                  {p.nameArabic}
+                </span>
+              ) : null}
+            </button>
           </li>
         ))}
+        {shown.length === 0 ? <li className="surah-browser-empty">No Surah matches “{query}”.</li> : null}
       </ul>
-      {outOfScope > 0 && (
-        <p className="surah-list-note">
-          {outOfScope} other Surahs are outside the current scope. Surah names will be added once an approved
-          source is recorded.
-        </p>
-      )}
     </div>
   );
 }

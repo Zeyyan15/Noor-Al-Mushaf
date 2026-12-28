@@ -208,8 +208,8 @@ def test_cross_surah_range_follows_d016(client: TestClient) -> None:
         ("115:1-115:2", 404, "PASSAGE_NOT_FOUND"),
         ("1:8-1:9", 404, "PASSAGE_NOT_FOUND"),
         ("114:1-114:7", 404, "PASSAGE_NOT_FOUND"),
-        ("2:1-2:5", 422, "OUT_OF_MVP_SCOPE"),
         ("1:1-78:1", 422, "OUT_OF_MVP_SCOPE"),
+        ("2:1-3:5", 422, "OUT_OF_MVP_SCOPE"),
         ("77:50-78:1", 422, "OUT_OF_MVP_SCOPE"),
     ],
 )
@@ -269,7 +269,15 @@ def test_surah_list_uses_only_verified_metadata(client: TestClient) -> None:
     assert surahs.surahs[0].ayah_count == 7 and surahs.surahs[1].ayah_count == 286
     assert {s.surah_number for s in surahs.surahs if s.in_mvp_scope} == {1, *range(78, 115)}
     for entry in response.json()["surahs"]:
-        assert set(entry) == {"surah_number", "ayah_count", "in_mvp_scope"}
+        assert set(entry) == {
+            "surah_number",
+            "ayah_count",
+            "in_mvp_scope",
+            "name_arabic",
+            "name_transliterated",
+            "name_english",
+            "revelation_place",
+        }
     assert surahs.source.sha256 == EXPECTED_SHA256
 
 

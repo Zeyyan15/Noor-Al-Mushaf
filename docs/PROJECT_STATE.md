@@ -378,6 +378,13 @@ Licensing stays INVESTIGATE — NOT APPROVED. Every audio step waits for permiss
 **In parallel:** documentation-only licensing work may continue. Nothing is downloaded, run or trained without the required permissions and explicit approval.
 
 ## Current phase
+**Demo build, 2026-12-28 (`D-056`, `D-057`, `D-058`).**
+- Reader: all 114 Surahs with names (checked Tanzil metadata) and search; live recitation stays Al-Fatiha + Juz 30.
+- Recitation Library: real expert recordings from the locally kept Muaalem shards (test reciters never opened); play, pause, seek, stop; current Ayah shown; a recording can be the practice reference on the Live page. Browser-tested on Surahs 81 and 82.
+- Live Recitation: real microphone level, captured → processed → heard → confirmed stages, and a recognition activity log of server answers.
+- Fixed: sessions ended after about a minute in the browser because the 2-core laptop fell behind; adaptive pacing (`D-058`) keeps up. Browser test with real recitation (fake microphone): Surah 93 tracked to its last Ayah, Pause/Stop worked, no console errors. **Not yet tested with a physical microphone.**
+- Live Tajweed: still off. No `D-007` approval is recorded; the panel now says so plainly.
+
 **Real speech recognition is live (G10, `D-055`, 2026-12-28).**
 - The backend start script (`scripts/start-backend.ps1`) runs the real CTC model C1 by default; `-TestMode` runs the scripted provider, which is labelled TEST MODE.
 - Default aligner and tracker settings; L1, L2 and L3 off; `D-027` and `D-045` unchanged; live Tajweed off (`D-007`).

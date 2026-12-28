@@ -72,10 +72,13 @@ class StreamingSettings:
     max_chunk_s: float
     """Largest single chunk accepted (A6 sends 0.5 s chunks)."""
     min_step_s: float = 0.0
+    # D-058: adaptive pacing ceiling (0 = off). The step grows toward it only when the
+    # computer cannot keep up, so a slow laptop answers later instead of falling behind.
+    max_step_s: float = 0.0
     """CPU limit: run the model only after this much new audio (0: on every chunk)."""
 
     def __post_init__(self) -> None:
-        for name in ("left_context_s", "max_chunk_s", "min_step_s"):
+        for name in ("left_context_s", "max_chunk_s", "min_step_s", "max_step_s"):
             value = getattr(self, name)
             if not (isinstance(value, int | float) and math.isfinite(value)):
                 raise ValueError(f"{name} must be a finite number")
@@ -245,6 +248,7 @@ class CtcModelProvider:
                 self._mapping,
                 left_context_s=self.settings.left_context_s,
                 min_step_s=self.settings.min_step_s,
+                max_step_s=self.settings.max_step_s,
             )
         try:
             step = handle.window.push(new)

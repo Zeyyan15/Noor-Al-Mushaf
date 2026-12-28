@@ -727,11 +727,20 @@ class RecitationService:
         session = self._lookup(session_id)
         analyzer = session.tajweed
         if analyzer is None:
-            reason = (
-                "Tajweed analysis needs real speech recognition (frame probabilities). "
-                "This server uses the scripted TEST MODE provider, or a provider without them, "
-                "so nothing was analysed."
-            )
+            caps = self.provider.info.capabilities if self.provider is not None else None
+            if self.tajweed_settings is None and caps is not None and caps.emits_frame_posteriors:
+                # Real recognition is on, but the D-007 gate is closed: say so plainly.
+                reason = (
+                    "Live Tajweed assessment is switched off on this server. It is experimental "
+                    "and stays off until a D-007 validation approval is recorded, so nothing "
+                    "was analysed."
+                )
+            else:
+                reason = (
+                    "Tajweed analysis needs real speech recognition (frame probabilities). "
+                    "This server uses the scripted TEST MODE provider, or a provider without "
+                    "them, so nothing was analysed."
+                )
             return {
                 "available": False,
                 "reason": reason,

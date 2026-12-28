@@ -10,6 +10,9 @@
 
 param(
     [switch]$TestMode,
+    # Live Tajweed stays off (D-007) unless you pass a RECORDED approval reference,
+    # e.g. -TajweedApproval "D-007:D-0xx". The server refuses a malformed value.
+    [string]$TajweedApproval = "",
     [string]$Script = "fatiha_in_order",
     [int]$Port = 8000
 )
@@ -25,6 +28,15 @@ if ($TestMode) {
     $env:RECITATION_PROVIDER = "ctc-baseline"
     Remove-Item Env:RECITATION_SCRIPT -ErrorAction SilentlyContinue
     Write-Host "Starting backend with REAL speech recognition on port $Port (loading the model...)"
+}
+
+# D-057: check the local recitation-library shards in the background (about 30 s).
+$env:RECITATION_LIBRARY_WARMUP = "1"
+if ($TajweedApproval) {
+    $env:TAJWEED_ASSESSMENT_APPROVAL = $TajweedApproval
+    Write-Host "Live Tajweed assessment requested with approval $TajweedApproval (experimental, not validated)"
+} else {
+    Remove-Item Env:TAJWEED_ASSESSMENT_APPROVAL -ErrorAction SilentlyContinue
 }
 
 & "$root\.venv\Scripts\python.exe" -m uvicorn backend.app.main:app --host 127.0.0.1 --port $Port

@@ -185,7 +185,7 @@ function renderShell(route: Parameters<typeof AppShell>[0]["route"], extra: Part
 
 test("shell lists all six pages and marks the current one", () => {
   const html = renderShell("tajweed");
-  for (const label of ["Dashboard", "Quran Reader", "Live Recitation", "Tajweed Practice", "Learning Progress", "Settings"]) {
+  for (const label of ["Dashboard", "Quran Reader", "Recitation Library", "Live Recitation", "Tajweed Feedback", "Learning Progress", "Settings"]) {
     assert.ok(html.includes(label), label);
   }
   assert.match(html, /href="#\/tajweed"[^>]*aria-current="page"/);

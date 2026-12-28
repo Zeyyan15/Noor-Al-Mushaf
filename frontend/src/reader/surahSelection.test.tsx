@@ -38,28 +38,29 @@ function surahPassage(n: number, count: number) {
 
 // -- Choices ----------------------------------------------------------------------------
 
-test("one choice per in-scope Surah, with its range taken from the API's Ayah count", () => {
-  assert.equal(surahPresets.length, 38);
+test("one choice per Surah (D-056), with its range taken from the API's Ayah count", () => {
+  const inScope = surahPresets.filter((p) => p.recitable);
   assert.deepEqual(
-    surahPresets.map((p) => p.surahNumbers[0]),
+    inScope.map((p) => p.surahNumbers[0]),
     [1, ...Array.from({ length: 37 }, (_, i) => 78 + i)],
   );
+  assert.ok(surahPresets.every((p) => p.recitable === surahs.surahs.find((s) => s.surah_number === p.surahNumbers[0])?.in_mvp_scope));
   for (const p of surahPresets) {
     const summary = surahs.surahs.find((s) => s.surah_number === p.surahNumbers[0]);
     assert.ok(summary);
     assert.equal(p.passageId, `${summary.surah_number}:1-${summary.surah_number}:${summary.ayah_count}`);
     assert.equal(p.ayahCount, summary.ayah_count);
-    assert.equal(p.label, `Surah ${summary.surah_number}`); // no invented names
+    assert.equal(p.label, `Surah ${summary.surah_number}`); // no name sent, so none is shown
   }
   assert.equal(preset(114).passageId, "114:1-114:6");
 });
 
-test("Surahs outside the MVP scope, missing, or without Ayahs are never offered", () => {
+test("out-of-scope Surahs are readable but not recitable; missing or empty ones are never offered", () => {
   const list = surahList({ outOfScope: [90], omit: [100] }).surahs;
-  const keys = buildSurahPresets(list).map((p) => p.key);
-  assert.ok(!keys.includes("surah-90"));
+  const presets = buildSurahPresets(list);
+  const keys = presets.map((p) => p.key);
+  assert.equal(presets.find((p) => p.key === "surah-90")?.recitable, false);
   assert.ok(!keys.includes("surah-100"));
-  assert.ok(!keys.includes("surah-2"));
   const broken = list.map((s) => (s.surah_number === 112 ? { ...s, ayah_count: 0 } : s));
   assert.ok(!buildSurahPresets(broken).some((p) => p.key === "surah-112"));
   assert.deepEqual(buildSurahPresets([]), []);
@@ -70,10 +71,10 @@ test("the selector is shown above the text with every supported Surah and no oth
   assert.ok(html.indexOf('class="surah-selector"') < html.indexOf("Select Al-Fatiha, Juz 30 or a single Surah"));
   assert.match(html, /<label for="surah-select">Read a single Surah<\/label>/);
   const options = [...html.matchAll(/<option value="(surah-\d+)" data-passage-id="([^"]+)">([^<]+)<\/option>/g)];
-  assert.equal(options.length, 38);
-  assert.deepEqual(options[1].slice(1), ["surah-78", `78:1-78:${preset(78).ayahCount}`, `Surah 78 · ${preset(78).ayahCount} Ayahs`]);
+  assert.equal(options.length, 114);
+  assert.deepEqual(options[77].slice(1), ["surah-78", `78:1-78:${preset(78).ayahCount}`, `Surah 78 · ${preset(78).ayahCount} Ayahs`]);
   assert.match(html, /Choose a Surah…/);
-  assert.doesNotMatch(html, /value="surah-2"/);
+  assert.match(options[1][3], /reading only/); // Surah 2 can be read, not recited
 });
 
 test("the selector shows the selected Surah, and a preset choice resets it", () => {

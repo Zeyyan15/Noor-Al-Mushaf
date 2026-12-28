@@ -152,7 +152,7 @@ def test_registry_builds_the_real_provider_under_g10(no_weights, monkeypatch) ->
     assert provider.info.kind is ProviderKind.TEMPORARY_BASELINE
     assert provider.info.capabilities.emits_frame_posteriors
     assert provider.settings == StreamingSettings(
-        left_context_s=2.0, max_chunk_s=1.0, min_step_s=2.5
+        left_context_s=2.0, max_chunk_s=1.0, min_step_s=2.5, max_step_s=5.0
     )
 
 
@@ -388,3 +388,76 @@ def test_min_step_zero_is_the_original_behaviour() -> None:
 def test_min_step_must_not_be_negative() -> None:
     with pytest.raises(ValueError, match="min_step_s"):
         StreamingSettings(left_context_s=1.0, max_chunk_s=1.0, min_step_s=-0.5)
+
+
+# -- D-058: adaptive pacing ------------------------------------------------------------
+
+
+class _Clock:
+    """A fake clock: each model run 'takes' `cost` seconds."""
+
+    def __init__(self, cost: float) -> None:
+        self.t, self.cost, self.calls = 0.0, cost, 0
+
+    def __call__(self) -> float:
+        self.calls += 1
+        if self.calls % 2 == 0:  # the second reading of each run
+            self.t += self.cost
+        return self.t
+
+
+def _window(cost: float, max_step_s: float) -> tuple[object, FakeModel]:
+    from ml.acoustic.sliding_window import SlidingWindowCtc
+
+    model = FakeModel()
+    window = SlidingWindowCtc(
+        model,
+        build_vocabulary_mapping(VOCAB),
+        left_context_s=2.0,
+        min_step_s=2.5,
+        max_step_s=max_step_s,
+        clock=_Clock(cost),
+    )
+    return window, model
+
+
+def _feed(window: object, seconds: float) -> int:
+    chunk = np.zeros(8000, dtype=np.int16)
+    frames = 0
+    for _ in range(int(seconds / 0.5)):
+        step = window.push(chunk)  # type: ignore[attr-defined]
+        if step.posteriors is not None:
+            frames += step.posteriors.num_frames
+    return frames
+
+
+def test_a_slow_computer_runs_the_model_less_often_d058() -> None:
+    window, model = _window(cost=2.4, max_step_s=5.0)  # 2.4 s per run for 2.5 s of audio
+    frames = _feed(window, 30.0)
+    assert window.step_s > 2.5  # the step grew so processing keeps up
+    assert window.step_s <= 5.0
+    assert len(model.window_lengths) < 12  # fewer runs than one per 2.5 s
+    assert frames > 0
+
+
+def test_a_fast_computer_keeps_the_minimum_step_d058() -> None:
+    window, model = _window(cost=0.5, max_step_s=5.0)
+    _feed(window, 30.0)
+    assert window.step_s == 2.5
+    assert len(model.window_lengths) == 12
+
+
+def test_pacing_is_off_without_a_ceiling() -> None:
+    window, model = _window(cost=10.0, max_step_s=0.0)
+    _feed(window, 10.0)
+    assert window.step_s == 2.5
+    assert len(model.window_lengths) == 4
+
+
+def test_no_frame_is_lost_or_repeated_when_the_step_changes_d058() -> None:
+    slow, _ = _window(cost=2.4, max_step_s=5.0)
+    fast, _ = _window(cost=0.1, max_step_s=5.0)
+    # Same audio, different pacing: the same total number of frames comes out.
+    total_slow = _feed(slow, 30.0) + _feed(slow, 5.0)
+    total_fast = _feed(fast, 30.0) + _feed(fast, 5.0)
+    assert abs(total_slow - total_fast) <= 250  # only the last unfinished step may differ

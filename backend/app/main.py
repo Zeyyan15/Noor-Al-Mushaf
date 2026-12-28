@@ -1,5 +1,7 @@
 import asyncio
 import contextlib
+import os
+import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -7,6 +9,7 @@ from fastapi import FastAPI
 
 from backend.app.api.v1.content import router as content_router
 from backend.app.api.v1.errors import install_error_handlers
+from backend.app.api.v1.library import router as library_router
 from backend.app.api.v1.recitation import (
     get_recitation_service,
     get_sweep_interval_seconds,
@@ -21,6 +24,8 @@ from backend.app.api.v1.storage import (
 )
 from backend.app.api.v1.storage import router as storage_router
 from backend.app.core.config import get_settings
+from backend.app.services.quran_content import get_quran_content_service
+from backend.app.services.recitation_library import get_recitation_library
 
 settings = get_settings()
 
@@ -35,6 +40,14 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     # provider, or the scripted provider outside development/test) raises here
     # and the server does not start; there is no fallback provider.
     service = get_recitation_service()
+    # D-057: check the local recitation shards in the background (about 30 s once).
+    if os.environ.get("RECITATION_LIBRARY_WARMUP") == "1":
+        counts = {
+            s.surah_number: s.ayah_count for s in get_quran_content_service().list_surahs().surahs
+        }
+        threading.Thread(
+            target=get_recitation_library().warm_up, args=(counts,), daemon=True
+        ).start()
     # A10: expire abandoned sessions on a timer so their resources are released.
     sweeper = asyncio.create_task(
         sweep_periodically(service, get_sweep_interval_seconds()), name=SWEEP_TASK_NAME
@@ -59,6 +72,7 @@ install_error_handlers(app)
 app.include_router(content_router)
 app.include_router(recitation_router)
 app.include_router(storage_router)
+app.include_router(library_router)
 
 
 @app.get("/health", tags=["system"])

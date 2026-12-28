@@ -33,6 +33,16 @@ export interface PassagePreset {
   passageId: PassageId;
   surahNumbers: number[];
   ayahCount: number;
+  /** Live recitation supports this passage (D-003); every Surah can be read (D-056). */
+  recitable?: boolean;
+  /** D-056: names from the server's checked metadata; never invented here. */
+  nameArabic?: string | null;
+  nameEnglish?: string | null;
+}
+
+/** "Surah 112 · Al-Ikhlaas" when the server sent a name, otherwise "Surah 112". */
+export function surahLabel(s: SurahSummary): string {
+  return s.name_transliterated ? `Surah ${s.surah_number} · ${s.name_transliterated}` : `Surah ${s.surah_number}`;
 }
 
 /**
@@ -53,6 +63,7 @@ export function buildPassagePresets(surahs: readonly SurahSummary[]): PassagePre
       passageId: `${AL_FATIHA_SURAH}:1-${AL_FATIHA_SURAH}:${fatiha.ayah_count}`,
       surahNumbers: [AL_FATIHA_SURAH],
       ayahCount: fatiha.ayah_count,
+      recitable: true,
     });
   }
 
@@ -72,6 +83,7 @@ export function buildPassagePresets(surahs: readonly SurahSummary[]): PassagePre
     passageId: `${JUZ_30_FIRST_SURAH}:1-${JUZ_30_LAST_SURAH}:${last.ayah_count}`,
     surahNumbers: juzSurahs.map((s) => s.surah_number),
     ayahCount: juzSurahs.reduce((sum, s) => sum + s.ayah_count, 0),
+    recitable: true,
   });
   return presets;
 }
@@ -82,16 +94,20 @@ export function buildPassagePresets(surahs: readonly SurahSummary[]): PassagePre
  * Ayah count; nothing is hard-coded. No Surah names: they need an approved source.
  */
 export function buildSurahPresets(surahs: readonly SurahSummary[]): PassagePreset[] {
+  // D-056: every Surah the API lists can be read; `recitable` marks live-recitation scope.
   return [...surahs]
-    .filter((s) => s.in_mvp_scope && Number.isInteger(s.ayah_count) && s.ayah_count > 0)
+    .filter((s) => Number.isInteger(s.ayah_count) && s.ayah_count > 0)
     .sort((a, b) => a.surah_number - b.surah_number)
     .map((s) => ({
       key: `surah-${s.surah_number}` as const,
-      label: `Surah ${s.surah_number}`,
+      label: surahLabel(s),
       description: `Ayahs 1–${s.ayah_count}`,
       passageId: `${s.surah_number}:1-${s.surah_number}:${s.ayah_count}`,
       surahNumbers: [s.surah_number],
       ayahCount: s.ayah_count,
+      recitable: s.in_mvp_scope,
+      nameArabic: s.name_arabic ?? null,
+      nameEnglish: s.name_english ?? null,
     }));
 }
 

@@ -126,12 +126,25 @@ export interface TextSource {
 export interface SurahSummary {
   surah_number: number;
   ayah_count: number;
+  /** Live recitation supports this Surah (D-003). Every Surah can be read (D-056). */
   in_mvp_scope: boolean;
+  /** D-056: from the checked Tanzil metadata; absent or null when not served. */
+  name_arabic?: string | null;
+  name_transliterated?: string | null;
+  name_english?: string | null;
+  revelation_place?: "Meccan" | "Medinan" | null;
+}
+
+export interface NameSource {
+  name: string;
+  version: string;
+  licence: string;
 }
 
 export interface SurahListResponse {
   surahs: SurahSummary[];
   source: TextSource;
+  name_source?: NameSource | null;
 }
 
 export interface PassageAyah {

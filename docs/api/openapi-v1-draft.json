@@ -282,6 +282,34 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "NameSource": {
+        "additionalProperties": false,
+        "description": "Provenance of the Surah names (D-056).",
+        "properties": {
+          "licence": {
+            "const": "CC BY 3.0",
+            "title": "Licence",
+            "type": "string"
+          },
+          "name": {
+            "const": "Tanzil Quran Metadata",
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "const": "1.0",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "licence"
+        ],
+        "title": "NameSource",
+        "type": "object"
+      },
       "OptInResponse": {
         "additionalProperties": false,
         "description": "API-15. The bearer token is returned once and never again (the server keeps a hash).",
@@ -862,6 +890,16 @@
       "SurahListResponse": {
         "additionalProperties": false,
         "properties": {
+          "name_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NameSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "source": {
             "$ref": "#/components/schemas/TextSource"
           },
@@ -882,7 +920,7 @@
       },
       "SurahSummary": {
         "additionalProperties": false,
-        "description": "One Surah. Names are deferred until a sourced metadata file is approved.",
+        "description": "One Surah. Every Surah can be read (D-056); ``in_mvp_scope`` marks the\nSurahs that live recitation supports (D-003). Names come from the checked\nTanzil metadata (D-056) and are null if that file is missing or fails a check.",
         "properties": {
           "ayah_count": {
             "minimum": 1.0,
@@ -892,6 +930,54 @@
           "in_mvp_scope": {
             "title": "In Mvp Scope",
             "type": "boolean"
+          },
+          "name_arabic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Arabic"
+          },
+          "name_english": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name English"
+          },
+          "name_transliterated": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Transliterated"
+          },
+          "revelation_place": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Meccan",
+                  "Medinan"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revelation Place"
           },
           "surah_number": {
             "maximum": 114.0,

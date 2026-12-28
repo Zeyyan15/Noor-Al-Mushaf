@@ -35,15 +35,12 @@ test("a Surah list error is shown as an alert with a retry button", () => {
   assert.match(html, /<button type="button">Try again<\/button>/);
 });
 
-test("the Surah list shows in-scope Surah numbers and Ayah counts, without names", () => {
+test("the Surah browser lists all 114 Surahs with Ayah counts and marks reading-only ones (D-056)", () => {
   const html = render(ready);
-  const items = [...html.matchAll(/<li data-surah-number="(\d+)">(.*?)<\/li>/g)];
-  assert.equal(items.length, 38);
-  assert.equal(items[0][1], "1");
-  assert.equal(stripTags(items[0][2]), "Surah 17 Ayahs");
-  assert.equal(items[37][1], "114");
-  assert.equal(stripTags(items[37][2]), "Surah 1146 Ayahs");
-  assert.match(html, /76 other Surahs are outside the current scope/);
+  const rows = [...html.matchAll(/data-surah-key="surah-(\d+)"/g)].map((m) => Number(m[1]));
+  assert.deepEqual(rows, Array.from({ length: 114 }, (_, i) => i + 1));
+  assert.match(html, /7 Ayahs<\/span>/);
+  assert.match(stripTags(html), /reading only/);
 });
 
 test("both passage choices are offered with their API passage IDs", () => {

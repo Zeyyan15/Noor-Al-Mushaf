@@ -113,16 +113,31 @@ class TextSource(ContractModel):
 
 
 class SurahSummary(ContractModel):
-    """One Surah. Names are deferred until a sourced metadata file is approved."""
+    """One Surah. Every Surah can be read (D-056); ``in_mvp_scope`` marks the
+    Surahs that live recitation supports (D-003). Names come from the checked
+    Tanzil metadata (D-056) and are null if that file is missing or fails a check."""
 
     surah_number: int = Field(ge=1, le=114)
     ayah_count: int = Field(ge=1)
     in_mvp_scope: bool
+    name_arabic: str | None = None
+    name_transliterated: str | None = None
+    name_english: str | None = None
+    revelation_place: Literal["Meccan", "Medinan"] | None = None
+
+
+class NameSource(ContractModel):
+    """Provenance of the Surah names (D-056)."""
+
+    name: Literal["Tanzil Quran Metadata"]
+    version: Literal["1.0"]
+    licence: Literal["CC BY 3.0"]
 
 
 class SurahListResponse(ContractModel):
     surahs: list[SurahSummary]
     source: TextSource
+    name_source: NameSource | None = None
 
 
 class PassageAyahOut(ContractModel):
