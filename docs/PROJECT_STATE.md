@@ -1,12 +1,32 @@
 # PROJECT STATE
 
-Last updated: 2026-12-28 (`D-052`: API-19 confirmed; the rest open: G10-gated real-time provider with incremental windows, which does not keep up in real time on this laptop; Tajweed length-check MVP and offline expert-audio study; API-19; session summary and Tajweed panel; nothing activated in the live app.)
+Last updated: 2026-12-28 (frontend redesign: app shell, six pages, light/dark theme, word inspector; interface only. `D-052`: API-19 confirmed; the rest open: G10-gated real-time provider with incremental windows, which does not keep up in real time on this laptop; Tajweed length-check MVP and offline expert-audio study; API-19; session summary and Tajweed panel; nothing activated in the live app.)
 
 ## Roadmap (`D-031`, approved 2026-12-18)
 
 **E0 status (2026-12-27): validation diagnostics and provisional tuning done; headline pending (A-4); E0 NOT complete.** G1–G9 done (`D-044`, `D-042`, `D-045`, `D-046`, `D-047`, `D-048`). Smoke test passed. Validation diagnostics on 1,750 Juz 30 clips (dataset reference, `D-049`): `D-027` 0 violations, T3 false confirmations 1.3%, clip-end exact 42.2% at 60.3% coverage, misses all behind the last word (lag). Provisional tuning (`D-050`, 24 configurations): no configuration meets ε = 5%; defaults stay active; `min_score` 1.5 is a candidate only. The labelling defect in the tuning record's `selected` field is fixed (2026-12-27; future runs write `selected: null` and a separate fallback field; old records unchanged). Nothing compared with the 85% target or `D-026`. **Next:** the user arranges A-4 (`docs/E0_ANNOTATION_WORKFLOW.md` §7); the three A-4 tools are written and synthetic-tested (2026-12-27): `ml/acoustic/annotation_export.py`, `annotation_finalise.py`, `e0_headline.py` (40 tests); none has been run on real audio or annotations.
 
 **A-4 setup (2026-12-27, `D-051`):** qualified Quran reciters or teachers as ANN-1, ANN-2 and ADJ (roles only); Praat on the annotators' own computer; WAVs handed over only on an encrypted USB drive, with recorded transfer and recorded deletion of every external copy (`annotation_export handover` / `external-deletion`, 3 new tests); export tolerance 0.01 s. **The three people are not yet arranged, so nothing has been exported.**
+
+**Frontend redesign (2026-12-28; interface only, no contract or behaviour change).**
+- **Shell:** collapsible sidebar, sticky top bar with the live session state and a theme switcher, and on phones a drawer plus a bottom bar. Hash routes: Dashboard, Quran Reader, Live Recitation, Tajweed Practice, Learning Progress, Settings (`frontend/src/shell/`).
+- **Unchanged parts:** every existing component (reader, recitation panel, settings, microphone check) is reused and stays mounted, so changing page never ends a session.
+- **Theme:** emerald, ivory and gold tokens with light, dark and system themes. The theme choice is stored only in this browser (`noor.theme.v1`). A11 high contrast still wins, and reduced motion is respected (`frontend/src/theme/theme.css`).
+- **New interactions:**
+  - word inspector: click a word to see its ID, its marks and its Tajweed results, with next and previous;
+  - Go to Ayah, focus mode, and text-size buttons;
+  - toasts for a session that ended or failed;
+  - Tajweed page with rule and outcome filters and navigation between observations.
+- **Honesty rules kept:**
+  - every figure comes from the recitation snapshot, the saved positions (after opt-in) or this visit's ended sessions (memory only);
+  - no waveforms, simulated activity, percentages or invented results;
+  - TEST MODE is still labelled everywhere;
+  - the per-session recitation-style setting is shown as **Unavailable**, because no API accepts it.
+- **Tajweed report scope:** the report's `rules_assessed` now follows the session's settings (`rule_scope`). Munfasil is listed as assessed only when a style is set, and ghunnah only when it is turned on.
+- **Checks:**
+  - frontend 345/345 tests pass (16 new in `src/shell/shell.test.tsx`); TypeScript and the production build pass;
+  - headless-Chrome screenshots of every page, desktop, dark, focus, tablet and 375 × 812, in `reports/ui/` (gitignored). No horizontal overflow and no console errors.
+- **Not yet verified:** on a physical phone, and by you in the browser (FT-19 to FT-26 in `docs/FINAL_TESTING_GUIDE.md`).
 
 **Real-time and Tajweed candidates (2026-12-28, `D-052`: API-19 confirmed, the rest Open; nothing active in the live app).** (1) `ctc-baseline` provider with incremental sliding-window inference: implemented and synthetic-tested; the registry refuses it until **G10**. Offline benchmark (`docs/RECITATION_ANALYSIS_DESIGN.md` §8.3): about 1.1 s compute per 0.5 s chunk, so it **does not keep up in real time** on this laptop. No live-microphone recognition has been tested; no `D-026` measurement exists. (2) Tajweed MVP (`docs/TAJWEED_ASSESSMENT.md`): length checks for madd muttasil, lazim, munfasil (style-dependent) and ghunnah, against the reciter's own natural-madd tempo. On 1,328 analysed expert clips the false alarms were muttasil 4.1%, ghunnah 5.7%, munfasil 1.4%. Munfasil separates the 4-count from the 2-count style (AUC 0.98). Long madds are not measured as true counts. It is **not validated (`D-007`)**, and no learner-mistake detection has been measured. (3) API-19 `GET …/sessions/{id}/tajweed` is an additive contract change, **confirmed by the user on 2026-12-28**; in the live app it always reports the assessment unavailable. (4) Frontend: live details, Tajweed panel (unavailable state in TEST MODE) and a session summary (counts only). (5) L3 approved (`D-053`) and run, 48 configurations (`e0-tuning-20261228T075351Z`): no configuration meets ε = 5%; 0 `D-027` violations; 250 ms gives only a marginal gain (+0.4 exact on check set B); defaults unchanged. L1 and L2 approved (`D-054`) and implemented as opt-in settings of S3 and A4 (off by default; 39 synthetic tests including all six `D-027` pairs); their 24-configuration grid run is in progress. Tests 2026-12-28 (after `D-054`): Python 1,669 passed, 44 skipped (43 PostgreSQL, Docker off; 1 local-fixture module); frontend 328/328; `tsc` clean; build OK; Ruff clean; Black flags only the 4 frozen files. Manual checklist FT-01 to FT-18 in `docs/FINAL_TESTING_GUIDE.md`, **not yet performed**.
 

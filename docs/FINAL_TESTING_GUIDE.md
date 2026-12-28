@@ -80,6 +80,14 @@ Open **http://127.0.0.1:5173/** and press **Ctrl + Shift + R** once.
 | FT-15 📱 | Narrow the browser to 375 px wide (F12 → device toolbar) | Panels stack; buttons at least 44 px; no horizontal scrolling; Tajweed and summary readable | | |
 | FT-16 | Start the backend **without** `RECITATION_PROVIDER` | Start answers that no recognition provider is configured; the app does not pretend to listen | | |
 | FT-17 | Start the backend with `$env:RECITATION_PROVIDER = "ctc-baseline"` | The backend refuses to start: "disabled until G10 is approved … did not substitute the scripted provider" | | |
+| FT-19 | Click each sidebar entry; then use the browser Back button | Each page opens and the address ends in `#/dashboard`, `#/reader`, `#/live`, `#/tajweed`, `#/progress` or `#/settings`; Back returns to the previous page | | |
+| FT-20 🎤 | Start a session on **Live Recitation**, then open **Dashboard** | The top bar shows **Listening**; the session keeps running; clicking the pill returns to Live Recitation | | |
+| FT-21 | Choose **Dark**, then **Light**, then **System** in the theme switcher; reload | The whole app changes theme, text stays readable, the choice survives the reload | | |
+| FT-22 | On **Quran Reader**, click a word; use **Next word** / **Previous word**; close | The panel shows the same Arabic word and its ID (for example 1:2:2); next/previous move one word; a gold outline marks the selected word | | |
+| FT-23 | Type `89:1` in **Go to Ayah** with Juz 30 open; then type `2:1` | Scrolls to 89:1 and briefly tints it; `2:1` says it is not in the passage on screen | | |
+| FT-24 | Press **Focus mode**, then Esc | Only the text remains; Esc restores the layout | | |
+| FT-25 📱 | At 375 px wide, open the menu button and each bottom-bar entry | Drawer opens and closes (Esc or ×); no horizontal scrolling on any page | | |
+| FT-26 | With Windows "Show animations" off (or reduced motion on), start a session | The listening dot does not pulse; nothing slides or animates | | |
 | FT-18 | (Saving, needs Docker) Turn saving on, stop after a few words, reload | The saved position is offered; deleting removes it (A11 checks in `docs/A12_MANUAL_VERIFICATION.md`) | | |
 
 ## 4b. Live recitation scenarios (LR-01 to LR-15)

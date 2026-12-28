@@ -6,7 +6,22 @@ Noor-Al-Mushaf shows a Quran passage and follows your recitation, highlighting t
 
 ## 1. Opening the application
 
-Open the address your administrator gave you (for a local setup, http://127.0.0.1:5173/). The page shows the list of available Surahs on the side and the reader in the middle. Nothing uses your microphone until you press **Start recitation**. Two sections can be opened above the reader: **Display and saving settings**, and **Microphone check**, which tests your microphone locally and sends nothing.
+Open the address your administrator gave you (for a local setup, http://127.0.0.1:5173/). Nothing uses your microphone until you press **Start recitation**.
+
+The application has six pages, listed in the sidebar (on a phone: the menu button at the top left, or the bar at the bottom):
+
+| Page | What it is for |
+|---|---|
+| **Dashboard** | where you stopped (if saving is on), sessions from this visit, the Tajweed checks this version supports, shortcuts |
+| **Quran Reader** | reading the text. Text size buttons, **Go to Ayah** (type for example `89:1`), and **Focus mode** (hides everything except the text; press Esc or **Exit focus** to leave) |
+| **Live Recitation** | the session controls next to the text, with the current state: Ready, Connecting, Listening, Paused, Uncertain, Error or Completed |
+| **Tajweed Practice** | what each supported rule checks, and the results of the current session with filters by rule and outcome |
+| **Learning Progress** | saved reading positions and this visit's sessions. These figures count activity, not how well you recited |
+| **Settings** | theme (System, Light or Dark), text size and contrast, saving your place, and a **Microphone check** that tests your microphone locally and sends nothing |
+
+**Click any word** in the text to see its Surah, Ayah, word number and ID, and any mark or Tajweed result for it in the current session. **Next word** and **Previous word** move through the text.
+
+The theme choice is kept in this browser only. The list of sessions from this visit is kept in memory only and disappears when you close or reload the page.
 
 ## 2. Choosing what to read
 
@@ -77,7 +92,7 @@ In every case the Quran text stays on screen, and the highlight stays on the las
 
 ## 7. Phones and small screens
 
-The reader adapts to narrow screens. It has been checked in browser emulation at 375 × 812 and 390 px wide. It has not yet been checked on a physical phone.
+The application adapts to narrow screens: the sidebar becomes a menu and a bottom bar, and on phones the long Surah list is replaced by the single-Surah selector. It has been checked in browser emulation at 375 × 812 (all six pages) and at 820 × 1180. It has not yet been checked on a physical phone.
 
 ## 8. Limitations of this prototype
 

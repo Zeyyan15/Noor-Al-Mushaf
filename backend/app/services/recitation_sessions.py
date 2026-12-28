@@ -51,10 +51,10 @@ from backend.app.core.recitation_config import RecitationLimits
 from backend.app.services.audio_wire import l16_big_endian_to_pcm_s16le
 from backend.app.services.quran_content import QuranContentService
 from ml.analysis.tajweed_live import (
-    ASSESSED_RULES,
     NOT_ASSESSED_RULES,
     LiveSettings,
     LiveTajweedAnalyzer,
+    rule_scope,
 )
 from ml.data.quran_passages import AssembledPassage
 from ml.tracking.contracts import (
@@ -739,12 +739,13 @@ class RecitationService:
                 "rules_assessed": [],
                 "rules_not_assessed": dict(NOT_ASSESSED_RULES),
             }
+        assessed, not_assessed = rule_scope(self.tajweed_settings.assessment)
         return {
             "available": True,
             "reason": None,
             "results": analyzer.results(),
-            "rules_assessed": [r.value for r in ASSESSED_RULES],
-            "rules_not_assessed": dict(NOT_ASSESSED_RULES),
+            "rules_assessed": assessed,
+            "rules_not_assessed": not_assessed,
         }
 
     # -- lifecycle ---------------------------------------------------------------------

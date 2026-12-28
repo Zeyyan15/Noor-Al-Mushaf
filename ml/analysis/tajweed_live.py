@@ -63,6 +63,21 @@ class LiveSettings:
     max_results: int
 
 
+def rule_scope(assessment: AssessmentSettings) -> tuple[list[str], dict[str, str]]:
+    """(rules assessed, rules not assessed with why) for these settings, for reports."""
+    assessed = [Rule.MADD_MUTTASIL.value, Rule.MADD_LAZIM.value]
+    not_assessed = dict(NOT_ASSESSED_RULES)
+    if assessment.munfasil_counts is not None:
+        assessed.append(Rule.MADD_MUNFASIL.value)
+    else:
+        not_assessed["MADD_MUNFASIL"] = "assessed only when a recitation style is chosen"
+    if assessment.assess_ghunnah:
+        assessed.append(Rule.GHUNNAH.value)
+    else:
+        not_assessed["GHUNNAH"] = "off in the MVP: 5.7% false alarms on expert recordings"
+    return assessed, not_assessed
+
+
 TAJWEED_GATE = "D-007"
 
 

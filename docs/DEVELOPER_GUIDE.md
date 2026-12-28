@@ -104,6 +104,8 @@ Prefix each with `.\.venv\Scripts\python.exe -m` in place of `python -m`.
 | `ml/preprocessing/arabic_text.py` | **frozen** matching normalization |
 | `ml/acoustic/` | Phase 2: letter units (S1), CTC targets (S2), posterior aligner (S3), metrics (S4), evaluation inputs (S5), E0 runner, scoring, annotation, run records, model loader |
 | `frontend/src/` | React reader, passage selection, microphone capture, recitation controller, highlighting, settings |
+| `frontend/src/shell/` | app shell (sidebar, top bar, mobile drawer and bottom bar, theme switcher), hash routes `#/dashboard`, `#/reader`, `#/live`, `#/tajweed`, `#/progress`, `#/settings`, the pages and the word inspector. `shellModel.ts` derives everything shown from real state |
+| `frontend/src/theme/theme.css` | emerald/ivory/gold design tokens, light and dark themes, high contrast; loaded last and maps the existing `--reader-*` variables |
 | `config/` | defaults and scripted-provider scripts |
 
 **Frozen files:** don't edit the four foundation modules, the Muaalem adapter and split code, the manifests in `data/processed/`, or the Tanzil source. Their checksums are recorded in `docs/PROJECT_STATE.md`.

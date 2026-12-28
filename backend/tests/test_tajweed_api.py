@@ -295,3 +295,14 @@ def test_mvp_settings_match_the_study() -> None:
     assert s.assessment.assess_ghunnah is False
     assert s.calibration_min == 3
     assert mvp_live_settings(munfasil_counts=4).assessment.munfasil_counts == 4
+
+
+def test_report_scope_follows_the_settings() -> None:
+    from ml.analysis.tajweed_live import mvp_live_settings, rule_scope
+
+    assessed, not_assessed = rule_scope(mvp_live_settings().assessment)
+    assert assessed == ["MADD_MUTTASIL", "MADD_LAZIM"]
+    assert "GHUNNAH" in not_assessed and "MADD_MUNFASIL" in not_assessed
+    assert "QALQALAH" in not_assessed
+    assessed, not_assessed = rule_scope(mvp_live_settings(munfasil_counts=4).assessment)
+    assert "MADD_MUNFASIL" in assessed and "MADD_MUNFASIL" not in not_assessed
