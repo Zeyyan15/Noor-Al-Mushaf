@@ -30,8 +30,10 @@ if ($TestMode) {
     Write-Host "Starting backend with REAL speech recognition on port $Port (loading the model...)"
 }
 
-# D-057: check the local recitation-library shards in the background (about 30 s).
-$env:RECITATION_LIBRARY_WARMUP = "1"
+# D-057: the recitation-library shard check (about 50-75 s of CPU) runs when the
+# Library page is first opened, not at startup, so it never competes with live
+# recognition on a 2-core laptop. Set RECITATION_LIBRARY_WARMUP=1 to check at startup.
+Remove-Item Env:RECITATION_LIBRARY_WARMUP -ErrorAction SilentlyContinue
 if ($TajweedApproval) {
     $env:TAJWEED_ASSESSMENT_APPROVAL = $TajweedApproval
     Write-Host "Live Tajweed assessment requested with approval $TajweedApproval (experimental, not validated)"

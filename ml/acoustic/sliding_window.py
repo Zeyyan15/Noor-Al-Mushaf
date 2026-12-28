@@ -52,11 +52,14 @@ class SlidingWindowCtc:
         min_step_s: float = 0.0,
         max_step_s: float = 0.0,
         clock: Callable[[], float] = time.perf_counter,
+        origin_samples: int = 0,
     ) -> None:
         if not left_context_s >= 0:
             raise ValueError("left_context_s must be >= 0")
         if not min_step_s >= 0:
             raise ValueError("min_step_s must be >= 0")
+        if origin_samples < 0:
+            raise ValueError("origin_samples must be >= 0")
         self._model = model
         self._mapping = mapping
         self._context = int(round(left_context_s * SAMPLE_RATE_HZ))
@@ -71,8 +74,26 @@ class SlidingWindowCtc:
         self._clock = clock
         self._pending = 0
         self.buffer = np.zeros(0, dtype=np.int16)
-        self.total_samples = 0
-        self.emitted_frames = 0
+        # A window opened mid-session (after a provider timeout) continues the session's
+        # timeline from ``origin_samples`` instead of restarting at 0, so its frames
+        # never overlap frames the aligner has already seen; the gap reads as a pause.
+        self.total_samples = int(origin_samples)
+        shift_ms = model.info.frame_shift_ms
+        self.emitted_frames = int(self.total_samples // (SAMPLE_RATE_HZ * shift_ms / 1000.0))
+
+    def skip(self, new: np.ndarray) -> None:
+        """Advance the timeline over ``new`` without running the model (catch-up).
+
+        No frames are ever emitted for skipped audio: the next emitted frames start
+        after it, so the aligner sees a gap (a pause), never invented speech. Only the
+        left context is kept, so the next run covers context plus fresh audio.
+        """
+        self.total_samples += int(new.size)
+        keep = self._context
+        self.buffer = np.concatenate([self.buffer, new])[-keep:] if keep else new[:0]
+        self._pending = 0
+        shift_ms = self._model.info.frame_shift_ms
+        self.emitted_frames = int(self.total_samples // (SAMPLE_RATE_HZ * shift_ms / 1000.0))
 
     def push(self, new: np.ndarray) -> WindowStep:
         """Add ``new`` int16 samples; run the model if a new frame is due."""

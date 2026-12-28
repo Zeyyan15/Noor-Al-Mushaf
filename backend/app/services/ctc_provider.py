@@ -76,9 +76,22 @@ class StreamingSettings:
     # computer cannot keep up, so a slow laptop answers later instead of falling behind.
     max_step_s: float = 0.0
     """CPU limit: run the model only after this much new audio (0: on every chunk)."""
+    # Catch-up (0 = off): when the audio reaching the server is more than
+    # ``catch_up_after_s`` behind live capture, the model is skipped for that stale
+    # audio until the lag is back under ``catch_up_until_s``. Skipped audio leaves a
+    # gap (read as a pause); no position is ever confirmed from it.
+    catch_up_after_s: float = 0.0
+    catch_up_until_s: float = 0.0
 
     def __post_init__(self) -> None:
-        for name in ("left_context_s", "max_chunk_s", "min_step_s", "max_step_s"):
+        for name in (
+            "left_context_s",
+            "max_chunk_s",
+            "min_step_s",
+            "max_step_s",
+            "catch_up_after_s",
+            "catch_up_until_s",
+        ):
             value = getattr(self, name)
             if not (isinstance(value, int | float) and math.isfinite(value)):
                 raise ValueError(f"{name} must be a finite number")
@@ -88,6 +101,10 @@ class StreamingSettings:
             raise ValueError("max_chunk_s must be positive")
         if self.min_step_s < 0:
             raise ValueError("min_step_s must not be negative")
+        if self.catch_up_after_s < 0 or self.catch_up_until_s < 0:
+            raise ValueError("catch-up limits must not be negative")
+        if self.catch_up_after_s and self.catch_up_until_s >= self.catch_up_after_s:
+            raise ValueError("catch_up_until_s must be below catch_up_after_s")
 
 
 class _CtcStream:
@@ -95,6 +112,24 @@ class _CtcStream:
         self._session_id = session_id
         self.window: SlidingWindowCtc | None = None
         self.closed = False
+        # Lag bookkeeping: server arrival time vs. client capture time, compared only
+        # as differences from a reference chunk (the clocks are never mixed).
+        self._ref: tuple[float, float] | None = None
+        self.catching_up = False
+        self.skipped_s = 0.0
+
+    def lag_s(self, arrival_s: float, capture_ts_ms: float | None) -> float | None:
+        """How far this chunk reached the server behind live capture, in seconds."""
+        if capture_ts_ms is None:
+            return None
+        if self._ref is None:
+            self._ref = (arrival_s, capture_ts_ms)
+            return 0.0
+        lag = (arrival_s - self._ref[0]) - (capture_ts_ms - self._ref[1]) / 1000.0
+        if lag < 0:  # this chunk is the least delayed so far: make it the reference
+            self._ref = (arrival_s, capture_ts_ms)
+            return 0.0
+        return lag
 
     @property
     def session_id(self) -> UUID:
@@ -249,7 +284,22 @@ class CtcModelProvider:
                 left_context_s=self.settings.left_context_s,
                 min_step_s=self.settings.min_step_s,
                 max_step_s=self.settings.max_step_s,
+                # Continue the session timeline (a stream reopened after a timeout
+                # starts at this chunk, not at 0).
+                origin_samples=max(0, chunk.stream_start_ms) * SAMPLE_RATE_HZ // 1000,
             )
+        s = self.settings
+        if s.catch_up_after_s > 0:
+            lag = handle.lag_s(started, chunk.capture_start_ts)
+            if lag is not None:
+                if handle.catching_up and lag <= s.catch_up_until_s:
+                    handle.catching_up = False
+                elif not handle.catching_up and lag > s.catch_up_after_s:
+                    handle.catching_up = True
+            if handle.catching_up:
+                handle.window.skip(new)
+                handle.skipped_s += new.size / SAMPLE_RATE_HZ
+                return result(RecognitionStatus.OK, frame_posteriors=None)
         try:
             step = handle.window.push(new)
         except WindowInferenceError:  # never log or echo the audio

@@ -152,7 +152,12 @@ def test_registry_builds_the_real_provider_under_g10(no_weights, monkeypatch) ->
     assert provider.info.kind is ProviderKind.TEMPORARY_BASELINE
     assert provider.info.capabilities.emits_frame_posteriors
     assert provider.settings == StreamingSettings(
-        left_context_s=2.0, max_chunk_s=1.0, min_step_s=2.5, max_step_s=5.0
+        left_context_s=2.0,
+        max_chunk_s=1.0,
+        min_step_s=2.5,
+        max_step_s=3.5,
+        catch_up_after_s=4.0,
+        catch_up_until_s=1.0,
     )
 
 
@@ -461,3 +466,129 @@ def test_no_frame_is_lost_or_repeated_when_the_step_changes_d058() -> None:
     total_slow = _feed(slow, 30.0) + _feed(slow, 5.0)
     total_fast = _feed(fast, 30.0) + _feed(fast, 5.0)
     assert abs(total_slow - total_fast) <= 250  # only the last unfinished step may differ
+
+
+# -- stream reopened after a provider timeout ----------------------------------------------
+
+
+def test_a_stream_reopened_mid_session_continues_the_timeline() -> None:
+    """Regression (live run 2026-12-28): after a provider timeout the session opens a
+    fresh stream; it restarted at 0 ms and the aligner refused its 'overlapping' frames
+    (500 ALIGNMENT_FAILED). The new stream now starts at the chunk's position."""
+    provider = make()
+    provider.load()
+    aligner = select_aligner(provider)
+    session = aligner.start(passage(1, 1, 1, 7))
+    anchor = AlignmentAnchor(last_valid_position=None, recitation_started=False)
+    first = provider.open_stream(uuid4())
+    for seq in range(4):
+        session.update(provider.process(first, chunk(seq)), anchor)
+    provider.close_stream(first)  # abandoned after a timeout on chunk 4
+    second = provider.open_stream(uuid4())
+    result = provider.process(second, chunk(5))
+    assert result.frame_posteriors is not None
+    assert result.frame_posteriors.start_ms >= 2500  # chunk 5 starts at 2500 ms, not 0
+    session.update(result, anchor)  # no ContractViolation
+    session.update(provider.process(second, chunk(6)), anchor)
+
+
+def test_window_origin_must_not_be_negative() -> None:
+    from ml.acoustic.sliding_window import SlidingWindowCtc
+
+    with pytest.raises(ValueError, match="origin_samples"):
+        SlidingWindowCtc(FakeModel(), MAPPING, left_context_s=1.0, origin_samples=-1)
+
+
+# -- catch-up when the computer falls behind live audio ------------------------------------
+
+CATCH_UP = StreamingSettings(
+    left_context_s=1.0, max_chunk_s=1.0, catch_up_after_s=4.0, catch_up_until_s=1.0
+)
+
+
+def _catch_up_provider() -> CtcModelProvider:
+    provider = CtcModelProvider(
+        lambda: FakeModel(),
+        MAPPING,
+        CATCH_UP,
+        activation_approval=TEST_APPROVAL,
+        licence_ref="D-044",
+        version="candidate",
+    )
+    provider.load()
+    return provider
+
+
+def _timed_chunk(seq: int, capture_ms: float) -> AudioChunk:
+    data = np.full(8000, 1000, dtype="<i2").tobytes()
+    return AudioChunk(
+        session_id=uuid4(),
+        sequence_number=seq,
+        stream_start_ms=seq * 500,
+        samples=data,
+        capture_start_ts=capture_ms,
+    )
+
+
+def test_lag_compares_differences_only_never_the_two_clocks() -> None:
+    stream = _catch_up_provider().open_stream(uuid4())
+    assert stream.lag_s(1000.0, 5_000_000.0) == 0.0  # reference (clocks differ wildly)
+    assert stream.lag_s(1000.5, 5_000_500.0) == pytest.approx(0.0)  # on time
+    assert stream.lag_s(1006.0, 5_001_000.0) == pytest.approx(5.0)  # 5 s behind
+    assert stream.lag_s(1000.9, 5_001_500.0) == 0.0  # less delayed: new reference
+    assert stream.lag_s(1001.0, 5_001_500.0) == pytest.approx(0.1)
+    assert stream.lag_s(1.0, None) is None  # no capture time: no catch-up
+
+
+def test_far_behind_audio_is_skipped_until_the_lag_recovers(monkeypatch) -> None:
+    """Hysteresis: skip above 4 s behind, run the model again below 1 s."""
+    import backend.app.services.ctc_provider as module
+
+    provider = _catch_up_provider()
+    stream = provider.open_stream(uuid4())
+    now = {"t": 0.0}
+    monkeypatch.setattr(module.time, "perf_counter", lambda: now["t"])
+    # Capture every 0.5 s; arrivals on time, then 5+ s behind, then caught up again.
+    arrivals = [0.0, 0.5, 6.0, 6.1, 6.2, 6.3, 3.4, 3.9]
+    seen = []
+    for seq, arrival in enumerate(arrivals):
+        now["t"] = arrival
+        r = provider.process(stream, _timed_chunk(seq, seq * 500.0))
+        seen.append((stream.catching_up, r.frame_posteriors is not None))
+    assert seen[:2] == [(False, True), (False, True)]
+    assert all(skipping and not frames for skipping, frames in seen[2:6])  # 4 chunks skipped
+    assert seen[6][0] is False and seen[7] == (False, True)  # lag 0.4 s: model runs again
+    assert stream.skipped_s == pytest.approx(2.0)
+
+
+def test_skipped_audio_leaves_a_gap_and_confirms_nothing_from_it() -> None:
+    from ml.acoustic.sliding_window import SlidingWindowCtc
+
+    window = SlidingWindowCtc(FakeModel(), MAPPING, left_context_s=1.0)
+    first = window.push(np.full(8000, 1000, dtype=np.int16)).posteriors
+    assert first is not None and first.start_ms == 0
+    window.skip(np.full(16000, 1000, dtype=np.int16))  # 1 s skipped
+    after = window.push(np.full(8000, 1000, dtype=np.int16)).posteriors
+    assert after is not None
+    assert after.start_ms >= 1500  # frames resume after the skipped second, no overlap
+    assert window.buffer.size <= 16000 + 8000  # context + the new chunk only
+
+
+def test_aligner_accepts_the_stream_across_a_skip() -> None:
+    provider = _catch_up_provider()
+    aligner = select_aligner(provider)
+    session = aligner.start(passage(1, 1, 1, 7))
+    anchor = AlignmentAnchor(last_valid_position=None, recitation_started=False)
+    stream = provider.open_stream(uuid4())
+    session.update(provider.process(stream, chunk(0)), anchor)
+    stream.window.skip(np.full(16000, 1000, dtype=np.int16))
+    session.update(provider.process(stream, chunk(3)), anchor)  # no ContractViolation
+
+
+def test_catch_up_limits_are_validated() -> None:
+    with pytest.raises(ValueError, match="below"):
+        StreamingSettings(
+            left_context_s=1.0, max_chunk_s=1.0, catch_up_after_s=2.0, catch_up_until_s=3.0
+        )
+    with pytest.raises(ValueError, match="negative"):
+        StreamingSettings(left_context_s=1.0, max_chunk_s=1.0, catch_up_after_s=-1.0)

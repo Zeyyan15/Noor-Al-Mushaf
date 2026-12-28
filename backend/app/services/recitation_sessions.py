@@ -729,11 +729,13 @@ class RecitationService:
         if analyzer is None:
             caps = self.provider.info.capabilities if self.provider is not None else None
             if self.tajweed_settings is None and caps is not None and caps.emits_frame_posteriors:
-                # Real recognition is on, but the D-007 gate is closed: say so plainly.
+                # Real recognition is on, but the runtime gate is closed. D-007 (approved
+                # policy) allows it only with a recorded validation reference.
                 reason = (
-                    "Live Tajweed assessment is switched off on this server. It is experimental "
-                    "and stays off until a D-007 validation approval is recorded, so nothing "
-                    "was analysed."
+                    "Live Tajweed assessment is switched off on this server: its runtime "
+                    "switch (TAJWEED_ASSESSMENT_APPROVAL) is not set. Under the approved D-007 "
+                    "policy it is experimental and is switched on only with a recorded "
+                    "validation reference, so nothing was analysed."
                 )
             else:
                 reason = (

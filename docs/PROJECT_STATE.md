@@ -378,7 +378,8 @@ Licensing stays INVESTIGATE — NOT APPROVED. Every audio step waits for permiss
 **In parallel:** documentation-only licensing work may continue. Nothing is downloaded, run or trained without the required permissions and explicit approval.
 
 ## Current phase
-**Demo build, 2026-12-28 (`D-056`, `D-057`, `D-058`).**
+**Demo build, 2026-12-28 (`D-056`, `D-057`, `D-058`, `D-059`).**
+- Real recognition: start with `scripts/start-backend.ps1` (the log line `Recognition: REAL speech recognition …` confirms it). `D-059` fixed a 500 after provider timeouts and added catch-up so a busy laptop no longer ends the session; browser-tested with a simulated microphone (Surahs 112, 93). Physical-microphone test pending.
 - Reader: all 114 Surahs with names (checked Tanzil metadata) and search; live recitation stays Al-Fatiha + Juz 30.
 - Recitation Library: real expert recordings from the locally kept Muaalem shards (test reciters never opened); play, pause, seek, stop; current Ayah shown; a recording can be the practice reference on the Live page. Browser-tested on Surahs 81 and 82.
 - Live Recitation: real microphone level, captured → processed → heard → confirmed stages, and a recognition activity log of server answers.

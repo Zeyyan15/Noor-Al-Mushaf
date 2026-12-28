@@ -57,6 +57,12 @@ $env:RECITATION_SCRIPT = "fatiha_in_order"      # or fatiha_mistake_marks, juz30
 
 Wait for `Application startup complete.`
 
+> **`$env:RECITATION_PROVIDER` stays set in that PowerShell window.** Starting
+> `uvicorn` again there keeps TEST MODE. For real recognition use
+> `scripts\start-backend.ps1` (it overrides the variable) or first run
+> `Remove-Item Env:RECITATION_PROVIDER`. The backend log says which recogniser is
+> live: `Recognition: REAL speech recognition …` or `Recognition: TEST MODE …`.
+
 **Terminal 2 (frontend):**
 
 ```powershell

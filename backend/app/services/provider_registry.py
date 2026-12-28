@@ -88,7 +88,11 @@ def ctc_streaming_settings(environ: Mapping[str, str] | None = None) -> Streamin
         min_step_s=float(env.get("CTC_MIN_STEP_S", "2.5")),
         # D-058: the step may grow to 5 s when the computer falls behind (browser and
         # model share two CPU cores), instead of the session building a backlog.
-        max_step_s=float(env.get("CTC_MAX_STEP_S", "5.0")),
+        max_step_s=float(env.get("CTC_MAX_STEP_S", "3.5")),
+        # Catch-up: skip the model for audio more than 4 s behind live capture until
+        # the lag is under 1 s (well inside the client's 10 s backlog limit).
+        catch_up_after_s=float(env.get("CTC_CATCH_UP_AFTER_S", "4.0")),
+        catch_up_until_s=float(env.get("CTC_CATCH_UP_UNTIL_S", "1.0")),
     )
 
 

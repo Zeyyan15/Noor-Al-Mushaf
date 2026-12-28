@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import logging
 import os
 import threading
 from collections.abc import AsyncIterator
@@ -26,6 +27,7 @@ from backend.app.api.v1.storage import router as storage_router
 from backend.app.core.config import get_settings
 from backend.app.services.quran_content import get_quran_content_service
 from backend.app.services.recitation_library import get_recitation_library
+from ml.tracking.vocabulary import ProviderKind
 
 settings = get_settings()
 
@@ -34,12 +36,37 @@ SWEEP_TASK_NAME = "recitation-session-sweep"
 RETENTION_TASK_NAME = "storage-retention-cleanup"
 
 
+def _announce_provider(provider: object) -> None:
+    """Say plainly at startup which recogniser is live, so TEST MODE is never silent."""
+    log = logging.getLogger("uvicorn.error")
+    info = getattr(provider, "info", None)
+    if info is None:
+        log.warning(
+            "Recognition: NONE configured. Start will answer 'no recognition provider'. "
+            "Use scripts/start-backend.ps1 for real speech recognition."
+        )
+    elif info.kind is ProviderKind.SCRIPTED:
+        log.warning(
+            "Recognition: TEST MODE (scripted, not speech recognition), because "
+            "RECITATION_PROVIDER=scripted. For real recognition clear it "
+            "(Remove-Item Env:RECITATION_PROVIDER) or use scripts/start-backend.ps1."
+        )
+    else:
+        log.info(
+            "Recognition: REAL speech recognition, provider %s (%s), version %s.",
+            info.provider_id,
+            info.kind.value,
+            info.version,
+        )
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     # A7: validate provider selection at startup. A bad selection (unknown
     # provider, or the scripted provider outside development/test) raises here
     # and the server does not start; there is no fallback provider.
     service = get_recitation_service()
+    _announce_provider(service.provider)
     # D-057: check the local recitation shards in the background (about 30 s once).
     if os.environ.get("RECITATION_LIBRARY_WARMUP") == "1":
         counts = {
