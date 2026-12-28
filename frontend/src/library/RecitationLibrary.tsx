@@ -38,6 +38,43 @@ export interface ReferenceChoice {
 
 const browserFetch = (input: string, init?: RequestInit) => fetch(input, init);
 
+/** Progress of the server's one-off check of the local recording files. */
+export interface LibraryCheck {
+  ready: boolean;
+  checked: number;
+  total: number;
+}
+
+export const LIBRARY_POLL_MS = 2000;
+
+/**
+ * GET a library endpoint, polling while the server is still checking its recording
+ * files (it answers at once with `ready: false` and progress instead of blocking).
+ */
+export async function pollLibrary<T extends Partial<LibraryCheck>>(
+  url: string,
+  signal: AbortSignal,
+  onProgress: (check: LibraryCheck) => void,
+  doFetch: typeof browserFetch = browserFetch,
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+): Promise<T> {
+  for (;;) {
+    const r = await doFetch(url, { signal });
+    if (!r.ok) throw new Error(String(r.status));
+    const j = (await r.json()) as T;
+    if (j.ready !== false) return j;
+    onProgress({ ready: false, checked: j.checked ?? 0, total: j.total ?? 0 });
+    await wait(LIBRARY_POLL_MS);
+    if (signal.aborted) throw new DOMException("aborted", "AbortError");
+  }
+}
+
+/** Plain-language text for the check in progress. */
+export function checkText(check: LibraryCheck | null): string {
+  if (check === null || check.total === 0) return "Checking the recordings stored on this computer…";
+  return `Checking the recordings stored on this computer (${check.checked} of ${check.total} files)…`;
+}
+
 export function formatClock(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
   const m = Math.floor(seconds / 60);
@@ -186,36 +223,48 @@ export default function RecitationLibrary({ reference, onUseReference, onPractis
   const [surah, setSurah] = useState<number | null>(reference?.surah ?? null);
   const [detail, setDetail] = useState<{ kind: "loading" } | { kind: "ok"; data: LibrarySurah } | { kind: "error"; message: string } | null>(null);
   const [playing, setPlaying] = useState<ReferenceChoice | null>(reference);
+  const [check, setCheck] = useState<LibraryCheck | null>(null);
+  const [listFailed, setListFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     const ac = new AbortController();
     fetchSurahs(browserFetch, ac.signal)
       .then(setList)
       .catch(() => setListError("The Surah list could not be loaded. Check that the server is running."));
-    browserFetch("/api/v1/library/surahs", { signal: ac.signal })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((j: { surahs: { surah_number: number; recordings: number }[]; source_note: string }) => {
+    return () => ac.abort();
+  }, []);
+
+  useEffect(() => {
+    const ac = new AbortController();
+    setListFailed(false);
+    pollLibrary<{ surahs: { surah_number: number; recordings: number }[]; source_note: string } & Partial<LibraryCheck>>(
+      "/api/v1/library/surahs",
+      ac.signal,
+      setCheck,
+    )
+      .then((j) => {
+        setCheck(null);
         setAvailable(new Map(j.surahs.map((s) => [s.surah_number, s.recordings])));
         setNote(j.source_note);
       })
       .catch((e: unknown) => {
-        if (!(e instanceof DOMException)) setAvailable(new Map());
+        if (!(e instanceof DOMException)) setListFailed(true);
       });
     return () => ac.abort();
-  }, []);
+  }, [retry]);
 
   useEffect(() => {
     if (surah === null) return;
     const ac = new AbortController();
     setDetail({ kind: "loading" });
-    browserFetch(`/api/v1/library/surahs/${surah}`, { signal: ac.signal })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((data: LibrarySurah) => setDetail({ kind: "ok", data }))
+    pollLibrary<LibrarySurah & Partial<LibraryCheck>>(`/api/v1/library/surahs/${surah}`, ac.signal, setCheck)
+      .then((data) => setDetail({ kind: "ok", data }))
       .catch((e: unknown) => {
         if (!(e instanceof DOMException)) setDetail({ kind: "error", message: "Recordings could not be loaded from the server." });
       });
     return () => ac.abort();
-  }, [surah]);
+  }, [surah, retry]);
 
   const presets = useMemo(() => (list ? buildSurahPresets(list.surahs) : []), [list]);
   const shown = presets.filter((p) => matchesSurah(p, query));
@@ -246,6 +295,19 @@ export default function RecitationLibrary({ reference, onUseReference, onPractis
         </label>
         {listError ? <p className="ref-player-status is-error">{listError}</p> : null}
         {list === null && listError === null ? <p className="muted">Loading Surahs…</p> : null}
+        {available === null && !listFailed ? (
+          <p className="muted library-check" role="status">
+            {checkText(check)} This happens once after the server starts.
+          </p>
+        ) : null}
+        {listFailed ? (
+          <p className="ref-player-status is-error">
+            The recordings could not be checked. Check that the server is running.{" "}
+            <button type="button" className="btn btn-ghost" onClick={() => setRetry((n) => n + 1)}>
+              Try again
+            </button>
+          </p>
+        ) : null}
         <ul className="surah-browser-list library-list">
           {(query === "Juz 30" ? presets.filter((p) => p.surahNumbers[0] >= 78) : shown).map((p) => {
             const n = p.surahNumbers[0];
@@ -264,7 +326,9 @@ export default function RecitationLibrary({ reference, onUseReference, onPractis
                     <span className="surah-row-name">{p.label.replace(/^Surah \d+ · /, "")}</span>
                     <span className="surah-row-meta">
                       {available === null
-                        ? "Checking recordings…"
+                        ? listFailed
+                          ? "Recordings not checked"
+                          : "Checking…"
                         : count > 0
                           ? `${count} recording${count === 1 ? "" : "s"}`
                           : "No recording on this computer"}
@@ -304,8 +368,15 @@ export default function RecitationLibrary({ reference, onUseReference, onPractis
                 </span>
               ) : null}
             </div>
-            {detail?.kind === "loading" ? <p className="muted">Checking which recordings are on this computer…</p> : null}
-            {detail?.kind === "error" ? <p className="ref-player-status is-error">{detail.message}</p> : null}
+            {detail?.kind === "loading" ? <p className="muted">{checkText(check)}</p> : null}
+            {detail?.kind === "error" ? (
+              <p className="ref-player-status is-error">
+                {detail.message}{" "}
+                <button type="button" className="btn btn-ghost" onClick={() => setRetry((n) => n + 1)}>
+                  Try again
+                </button>
+              </p>
+            ) : null}
             {detail?.kind === "ok" ? (
               <>
                 {detail.data.recordings.length === 0 ? (

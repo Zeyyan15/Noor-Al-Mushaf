@@ -38,6 +38,15 @@ def _ayah_count(content: QuranContentService, surah: int) -> int:
     raise ContentError(ErrorCode.PASSAGE_NOT_FOUND, f"Surah {surah} does not exist")
 
 
+def _progress(library: RecitationLibrary) -> dict:
+    """Non-blocking state of the one-off shard check (size + SHA-256 of each shard)."""
+    try:
+        ready, checked, total = library.progress()
+    except LibraryUnavailableError:
+        raise _unavailable() from None
+    return {"ready": ready, "checked": checked, "total": total}
+
+
 def _unavailable() -> ContentError:
     return ContentError(
         ErrorCode.PROVIDER_UNAVAILABLE, "The recitation library is not available on this computer"
@@ -46,12 +55,17 @@ def _unavailable() -> ContentError:
 
 @router.get("/surahs", summary="Surahs with at least one local recording listed")
 def library_surahs(library: Library, content: Content) -> dict:
+    state = _progress(library)
+    if not state["ready"]:
+        # The check is still running in the background: answer now, the page polls.
+        return {**state, "surahs": [], "source_note": SOURCE_NOTE}
     ayah_counts = {s.surah_number: s.ayah_count for s in content.list_surahs().surahs}
     try:
         counts = library.available_surahs(ayah_counts)
     except LibraryUnavailableError:
         raise _unavailable() from None
     return {
+        **state,
         "surahs": [{"surah_number": s, "recordings": n} for s, n in sorted(counts.items())],
         "source_note": SOURCE_NOTE,
     }
@@ -60,11 +74,22 @@ def library_surahs(library: Library, content: Content) -> dict:
 @router.get("/surahs/{surah}", summary="Recordings of one Surah")
 def library_surah(surah: SurahNumber, library: Library, content: Content) -> dict:
     count = _ayah_count(content, surah)
+    state = _progress(library)
+    if not state["ready"]:
+        return {
+            **state,
+            "surah_number": surah,
+            "ayah_count": count,
+            "recordings": [],
+            "unavailable": [],
+            "source_note": SOURCE_NOTE,
+        }
     try:
         found, missing = library.recordings(surah, count)
     except LibraryUnavailableError:
         raise _unavailable() from None
     return {
+        **state,
         "surah_number": surah,
         "ayah_count": count,
         "recordings": [

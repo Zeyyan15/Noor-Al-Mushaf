@@ -86,6 +86,11 @@ class RecitationLibrary:
         self._clips: dict[tuple[str, int], dict[int, tuple[str, float]]] = {}
         self._shards: dict[str, Path] = {}
         self._readers: dict[str, object] = {}
+        # One lock for opening shard readers: concurrent requests share the
+        # size + SHA-256 check instead of repeating it in parallel.
+        self._reader_lock = threading.Lock()
+        self._warm_thread: threading.Thread | None = None
+        self._warm_error: str | None = None
 
     # -- loading ----------------------------------------------------------------------
 
@@ -150,6 +155,15 @@ class RecitationLibrary:
         reader = self._readers.get(moshaf)
         if reader is not None:
             return reader
+        with self._reader_lock:
+            reader = self._readers.get(moshaf)
+            if reader is None:
+                reader = self._open_reader(moshaf)
+                _ = reader.segment_indexes  # verify the shard once, while holding the lock
+                self._readers[moshaf] = reader
+            return reader
+
+    def _open_reader(self, moshaf: str):  # noqa: ANN202
         from ml.acoustic.run_guard import ClipAccessGuard, RunPurpose  # noqa: PLC0415
         from ml.data.audio_storage import StorageManifest  # noqa: PLC0415
         from ml.data.muaalem_audio import MuaalemShardReader, moshaf_reciters  # noqa: PLC0415
@@ -167,8 +181,39 @@ class RecitationLibrary:
             storage=StorageManifest(STORAGE, ROOT_DIR),
             project_root=ROOT_DIR,
         )
-        self._readers[moshaf] = reader
         return reader
+
+    # -- background check ---------------------------------------------------------------
+
+    def progress(self) -> tuple[bool, int, int]:
+        """(ready, shards checked, shards in total). Starts the check if needed."""
+        self.start_warm_up()
+        if self._warm_error is not None:
+            raise LibraryUnavailableError(self._warm_error)
+        if not self._loaded:
+            return False, 0, 0
+        total = len(self._split)
+        checked = sum(1 for m in self._split if m in self._readers)
+        return checked == total, checked, total
+
+    def start_warm_up(self) -> None:
+        """Check every local shard once in a background thread (idempotent)."""
+        with self._lock:
+            if self._warm_thread is not None:
+                return
+            self._warm_thread = threading.Thread(
+                target=self._warm, name="recitation-library-check", daemon=True
+            )
+            self._warm_thread.start()
+
+    def _warm(self) -> None:
+        try:
+            self._load()
+            for moshaf in sorted(self._split):
+                self._reader(moshaf)
+        except Exception as exc:  # the library is optional; the app works without it
+            self._warm_error = "the local recordings could not be checked"
+            logger.warning("Recitation library unavailable: %s", type(exc).__name__)
 
     # -- queries ----------------------------------------------------------------------
 
@@ -221,12 +266,9 @@ class RecitationLibrary:
                 out[surah] = out.get(surah, 0) + 1
         return out
 
-    def warm_up(self, ayah_counts: dict[int, int]) -> None:
-        """Check every local shard once (size and SHA-256), off the request path."""
-        try:
-            self.available_surahs(ayah_counts)
-        except Exception as exc:  # the library is optional; the app works without it
-            logger.warning("Recitation library unavailable: %s", type(exc).__name__)
+    def warm_up(self, ayah_counts: dict[int, int]) -> None:  # noqa: ARG002
+        """Start the one-off shard check (size and SHA-256) off the request path."""
+        self.start_warm_up()
 
     def wav(self, moshaf: str, surah: int, ayah_count: int) -> tuple[bytes, list[float]]:
         """The whole Surah as 16 kHz mono WAV (in memory) and each Ayah's start time."""
