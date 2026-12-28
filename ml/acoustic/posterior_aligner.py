@@ -56,6 +56,13 @@ restart and insertion penalties.
   added as a competitor, credited with the same context-before-the-pause as the
   best path, so only admissible evidence separates the copies.
 
+Pronunciation variants (Issue 2 P2, ``D-062``, off unless ``word_variants`` is passed): a
+word may have several letter sequences (its spelling first, then pronounced forms from
+``ml.acoustic.pronunciation_variants``). Each is its own CTC chain inside the word; every
+word-level arc enters all of a word's chains and leaves from any of them, so a visit is one
+chain and its credit is computed exactly as above. Positions, word IDs, ``D-027`` evidence and
+every score keep their meaning. With no ``word_variants`` the graph is unchanged.
+
 Every penalty and threshold in ``PosteriorAlignerConfig`` is an **untuned
 placeholder** (design §4.4: good values are UNKNOWN until tuned on validation
 data). Passing synthetic-posterior tests shows the logic is consistent; it says
@@ -67,6 +74,7 @@ from __future__ import annotations
 import math
 import time
 from collections import deque
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 
 import numpy as np
@@ -87,6 +95,12 @@ from ml.tracking.identical_ayahs import AyahCopy, IdenticalAyahIndex, build_iden
 from ml.tracking.vocabulary import AudioActivity, EvidenceKind, RecognitionStatus
 
 POSTERIOR_ALIGNER_COMPONENT = ComponentInfo(component_id="ctc-posterior-aligner", version="s3.1")
+# Same aligner with pronunciation variants (D-062); a different version so records say which.
+POSTERIOR_ALIGNER_VARIANTS_COMPONENT = ComponentInfo(
+    component_id="ctc-posterior-aligner", version="s3.1+pv1"
+)
+
+WordVariants = Callable[[str], Sequence[Sequence[int]]]
 
 _STAY = 0
 _CONT = 1
@@ -209,12 +223,16 @@ class PosteriorAligner:
         self,
         config: PosteriorAlignerConfig | None = None,
         inventory: LetterInventory = LETTERS_V1,
+        word_variants: WordVariants | None = None,
     ) -> None:
         self.config = config or PosteriorAlignerConfig()
         self.inventory = inventory
+        self.word_variants = word_variants
 
     @property
     def component(self) -> ComponentInfo:
+        if self.word_variants is not None:
+            return POSTERIOR_ALIGNER_VARIANTS_COMPONENT
         return POSTERIOR_ALIGNER_COMPONENT
 
     def accepts(self, capabilities: ProviderCapabilities) -> bool:
@@ -224,7 +242,9 @@ class PosteriorAligner:
         )
 
     def start(self, passage: AssembledPassage) -> PosteriorAlignmentSession:
-        return PosteriorAlignmentSession(passage, self.config, self.inventory)
+        return PosteriorAlignmentSession(
+            passage, self.config, self.inventory, self.word_variants, self.component
+        )
 
 
 class PosteriorAlignmentSession:
@@ -235,12 +255,16 @@ class PosteriorAlignmentSession:
         passage: AssembledPassage,
         config: PosteriorAlignerConfig,
         inventory: LetterInventory,
+        word_variants: WordVariants | None = None,
+        component: ComponentInfo = POSTERIOR_ALIGNER_COMPONENT,
     ) -> None:
         if passage.total_words < 1 or len(passage.words) != passage.total_words:
             raise ContractViolation("passage has no words")
         self.passage = passage
         self.config = config
         self.inventory = inventory
+        self._variants_of = word_variants
+        self.component = component
         self.repeats: IdenticalAyahIndex = build_identical_ayah_index(passage)
         self._build_graph()
         self._score = np.full(self._num_states + 1, _NEG)
@@ -283,23 +307,44 @@ class PosteriorAlignmentSession:
             return len(unit_col) - 1
 
         self._word_units: list[tuple[int, ...]] = []
+        chains_per_word: list[int] = []
         for i, word in enumerate(self.passage.words):
             units = word_unit_ids(word.display_text, inv)
             self._word_units.append(units)
+            chains = self._chains(word.display_text, units)
+            chains_per_word.append(len(chains))
             starts.append(len(unit_col))
-            b0 = add(inv.blank_index, _KIND_BLANK, i, -1, -1)
-            entry_b0.append(b0)
-            last_letter = -1
-            for k, u in enumerate(units):
-                s = len(unit_col)
-                p2 = s - 2 if k > 0 and units[k - 1] != u else -1
-                last_letter = add(u, _KIND_LETTER, i, s - 1, p2)
-                add(inv.blank_index, _KIND_BLANK, i, last_letter, -1)
-            sep_state = len(unit_col)
-            add(inv.separator_index, _KIND_SEPARATOR, i, sep_state - 1, last_letter)
-            exit_uk.append(last_letter)
-            exit_bk.append(last_letter + 1)
-            exit_sep.append(sep_state)
+            entry_b0.append([])
+            exit_uk.append([])
+            exit_bk.append([])
+            exit_sep.append([])
+            for chain in chains:
+                b0 = add(inv.blank_index, _KIND_BLANK, i, -1, -1)
+                entry_b0[i].append(b0)
+                last_letter = -1
+                for k, u in enumerate(chain):
+                    s = len(unit_col)
+                    p2 = s - 2 if k > 0 and chain[k - 1] != u else -1
+                    last_letter = add(u, _KIND_LETTER, i, s - 1, p2)
+                    add(inv.blank_index, _KIND_BLANK, i, last_letter, -1)
+                sep_state = len(unit_col)
+                add(inv.separator_index, _KIND_SEPARATOR, i, sep_state - 1, last_letter)
+                exit_uk[i].append(last_letter)
+                exit_bk[i].append(last_letter + 1)
+                exit_sep[i].append(sep_state)
+        # Pad every word to the same number of chains by repeating its spelling chain, so the
+        # arrays stay rectangular; a repeated entry or exit changes no maximum.
+        width = max(chains_per_word)
+
+        def padded(rows: list[list[int]]) -> np.ndarray:
+            return np.array(
+                [[row[min(v, len(row) - 1)] for row in rows] for v in range(width)],
+                dtype=np.int64,
+            )
+
+        entry_b0_arr = padded(entry_b0)
+        exit_uk_arr, exit_bk_arr, exit_sep_arr = padded(exit_uk), padded(exit_bk), padded(exit_sep)
+        self._chain_count = np.array(chains_per_word, dtype=np.int64)
 
         self._num_states = len(unit_col)
         self._filler = self._num_states
@@ -310,10 +355,12 @@ class PosteriorAlignmentSession:
         p2 = np.array(pred2, dtype=np.int64)
         self._p1, self._p1_ok = np.clip(p1, 0, None), p1 >= 0
         self._p2, self._p2_ok = np.clip(p2, 0, None), p2 >= 0
-        self._entry_b0 = np.array(entry_b0, dtype=np.int64)
+        self._entry_b0 = entry_b0_arr  # (chains, words)
         self._entry_u1 = self._entry_b0 + 1
-        self._exits = np.vstack([exit_uk, exit_bk, exit_sep]).astype(np.int64)
-        self._last_letter = np.array(exit_uk, dtype=np.int64)
+        self._exits = np.vstack([exit_uk_arr, exit_bk_arr, exit_sep_arr]).astype(np.int64)
+        self._last_letter = exit_uk_arr[0]  # spelling chain's last letter, per word
+        self._is_last_letter = np.zeros(self._num_states, dtype=bool)
+        self._is_last_letter[exit_uk_arr.ravel()] = True
         self._word_start = np.array(starts, dtype=np.int64)
         ayah_start = np.zeros(self.passage.total_words, dtype=bool)
         previous = None
@@ -323,6 +370,23 @@ class PosteriorAlignmentSession:
                 previous = word.ayah_id
         self._ayah_start = ayah_start
         self._state_index = np.arange(self._num_states)
+
+    def _chains(self, text: str, spelling: tuple[int, ...]) -> list[tuple[int, ...]]:
+        """The word's letter sequences: its spelling, then any pronunciation variants."""
+        if self._variants_of is None:
+            return [spelling]
+        chains: list[tuple[int, ...]] = []
+        for variant in self._variants_of(text):
+            chain = tuple(int(u) for u in variant)
+            if not chain:
+                raise ContractViolation("a pronunciation variant has no letter")
+            if any(not self.inventory.is_letter(u) for u in chain):
+                raise ContractViolation("a pronunciation variant must use letter units only")
+            if chain not in chains:
+                chains.append(chain)
+        if not chains or chains[0] != spelling:
+            raise ContractViolation("the first pronunciation variant must be the spelling")
+        return chains
 
     # -- public API ------------------------------------------------------------------------
 
@@ -480,7 +544,7 @@ class PosteriorAlignmentSession:
         )
 
         entry_bp = np.where(b_src == -2, self._filler, x_state[np.clip(b_src, 0, None)])
-        for targets in (self._entry_b0, self._entry_u1):
+        for targets in (*self._entry_b0, *self._entry_u1):
             better = b > best[targets]
             chosen = targets[better]
             best[chosen] = b[better]
@@ -599,7 +663,7 @@ class PosteriorAlignmentSession:
             pause_before = last_letter_t is not None and (
                 max_quiet >= self._pause_frames or pause_marked
             )
-            reached_last = any(s == self._last_letter[position] for _, s in visit.frames)
+            reached_last = any(self._is_last_letter[s] for _, s in visit.frames)
             source = None
             if visit.source_state is not None and visit.source_state != self._filler:
                 source = int(self._word_of[visit.source_state])
@@ -658,9 +722,12 @@ class PosteriorAlignmentSession:
         if threshold is None:
             return False
         t0 = self._window_start
-        last = self._last_letter[position]
         best = max(
-            (float(self._rows[t - t0][self._unit_col[s]]) for t, s in visit.frames if s == last),
+            (
+                float(self._rows[t - t0][self._unit_col[s]])
+                for t, s in visit.frames
+                if self._is_last_letter[s] and self._word_of[s] == position
+            ),
             default=-math.inf,
         )
         return best >= threshold
@@ -973,7 +1040,7 @@ class PosteriorAlignmentSession:
                 margin = max(0.0, best.score - max(others))
         return AlignmentHypotheses(
             sequence_number=result.sequence_number,
-            aligner=POSTERIOR_ALIGNER_COMPONENT,
+            aligner=self.component,
             audio_activity=activity,
             candidates=candidates,
             margin_to_runner_up=margin,

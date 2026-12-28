@@ -378,9 +378,20 @@ Licensing stays INVESTIGATE — NOT APPROVED. Every audio step waits for permiss
 **In parallel:** documentation-only licensing work may continue. Nothing is downloaded, run or trained without the required permissions and explicit approval.
 
 ## Current phase
+
+**Issue 2 fixes, 2026-12-29 (`D-062`).**
+- P1 (small letters share و ي ن evidence), P2 (pronunciation variants in the posterior aligner)
+  and P3 (whole-Ayah omission check) are on by default on the real recognition path; P4
+  (fine-tuning) is a separate decision. Switches: `CTC_SMALL_LETTERS`,
+  `CTC_PRONUNCIATION_VARIANTS`, `OMISSION_CHECK`.
+- Validation (provisional dataset reference): exact 43.0% → 56.7% (set A), 46.3% → 61.0%
+  (set B); FCR 32.5% → 18.7% and 23.6% → 14.5%; wrong-passage 1.7%; D-027 violations 0.
+  Results in `docs/ISSUE2_ROOT_CAUSES.md`.
+- Live Tajweed stays off (`D-061`). Physical-microphone test by the project owner pending.
+
 **Demo build, 2026-12-28 (`D-056` to `D-060`).**
 - Library availability per Surah and reciter: `docs/RECITATION_LIBRARY_AVAILABILITY.md` (58 Surahs, 54–114 except 73, 74, 109; Surahs 1–53 not on this computer).
-- `D-060`: words the tracker flags (not heard / unclear match) are red, with the expected word, its location and the raw letters the model heard; browser-tested with real recognition on Surah 93. Omissions of a whole Ayah are not detected reliably.
+- `D-060`: words the tracker flags (not heard / unclear match) are red, with the expected word, its location and the raw letters the model heard; browser-tested with real recognition on Surah 93. Omissions of a whole Ayah were not detected; since `D-062` the omission check reports them when a later word is confirmed.
 - Real recognition: start with `scripts/start-backend.ps1` (the log line `Recognition: REAL speech recognition …` confirms it). `D-059` fixed a 500 after provider timeouts and added catch-up so a busy laptop no longer ends the session; browser-tested with a simulated microphone (Surahs 112, 93). Physical-microphone test pending.
 - Reader: all 114 Surahs with names (checked Tanzil metadata) and search; live recitation stays Al-Fatiha + Juz 30.
 - Recitation Library: real expert recordings from the locally kept Muaalem shards (test reciters never opened); play, pause, seek, stop; current Ayah shown; a recording can be the practice reference on the Live page. Browser-tested on Surahs 81 and 82.

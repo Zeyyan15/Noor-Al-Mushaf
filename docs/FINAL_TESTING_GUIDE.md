@@ -63,6 +63,12 @@ Wait for `Application startup complete.`
 > `Remove-Item Env:RECITATION_PROVIDER`. The backend log says which recogniser is
 > live: `Recognition: REAL speech recognition …` or `Recognition: TEST MODE …`.
 
+> **Issue 2 fixes (`D-062`) are on by default with real recognition:** small letters share
+> و ي ن evidence (`CTC_SMALL_LETTERS=share`), pronunciation variants
+> (`CTC_PRONUNCIATION_VARIANTS=1`) and the whole-Ayah omission check (`OMISSION_CHECK=1`).
+> Set any of them to `floor` / `0` before starting the backend to compare with the previous
+> behaviour. A missed Ayah is marked red ("not heard") only after a later word is confirmed.
+
 **Terminal 2 (frontend):**
 
 ```powershell

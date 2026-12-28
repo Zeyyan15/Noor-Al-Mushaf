@@ -47,7 +47,7 @@ from ml.acoustic.ctc_vocab import (
     map_log_probs,
 )
 from ml.acoustic.metrics import DataKind
-from ml.acoustic.posterior_aligner import PosteriorAligner, PosteriorAlignerConfig
+from ml.acoustic.posterior_aligner import PosteriorAligner, PosteriorAlignerConfig, WordVariants
 from ml.acoustic.run_guard import ClipAccessGuard, ClipAccessRefused, RunPurpose
 from ml.data.quran_passages import AssembledPassage
 from ml.tracking.contracts import RecognitionResult, RecognitionTimings
@@ -148,6 +148,7 @@ class E0Runner:
         aligner_config: PosteriorAlignerConfig | None = None,
         tracker_config: TrackerConfig | None = None,
         guard: ClipAccessGuard | None = None,
+        word_variants: WordVariants | None = None,
     ) -> None:
         if not isinstance(model, CtcAcousticModel):
             raise TypeError("model must implement CtcAcousticModel")
@@ -177,7 +178,7 @@ class E0Runner:
         self.data_kind = data_kind
         self.chunk_ms = chunk_ms
         self.frames_per_chunk = int(round(chunk_ms / info.frame_shift_ms))
-        self.aligner = PosteriorAligner(aligner_config, mapping.inventory)
+        self.aligner = PosteriorAligner(aligner_config, mapping.inventory, word_variants)
         self.tracker_config = tracker_config
         self.guard = guard
         if guard.purpose is not RunPurpose.FROZEN_TEST:

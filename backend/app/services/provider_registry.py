@@ -29,10 +29,17 @@ from backend.app.services.scripted_provider import (
     WordIndex,
     load_script,
 )
-from ml.acoustic.ctc_vocab import build_vocabulary_mapping, jonatasgrosman_vocabulary
+from ml.acoustic.ctc_vocab import (
+    AbsentUnitPolicy,
+    VocabularyMapping,
+    build_vocabulary_mapping,
+    jonatasgrosman_vocabulary,
+)
 from ml.acoustic.model_loader import JONATASGROSMAN_XLSR53_AR_SAFETENSORS as C1
 from ml.acoustic.model_loader import TransformersCtcLoader
 from ml.acoustic.posterior_aligner import PosteriorAligner
+from ml.acoustic.pronunciation_variants import SMALL_LETTER_SOURCES, word_variant_ids
+from ml.analysis.omission_check import OmissionCheckConfig
 from ml.tracking.contracts import (
     PassageAligner,
     ProviderUnavailableError,
@@ -50,6 +57,69 @@ class ProviderContext:
 
 
 ProviderFactory = Callable[[ProviderContext], RecognitionProvider]
+
+
+# -- Issue 2 switches for the real CTC path (D-062) ------------------------------------------
+# Defaults follow the D-062 validation measurement; each can be overridden per server run.
+DEFAULT_SMALL_LETTERS = "share"  # P1 (on, D-062): ۥ ۦ ۧ ۨ get the evidence of و ي ي ن
+DEFAULT_PRONUNCIATION_VARIANTS = True  # P2 (on, D-062)
+DEFAULT_OMISSION_CHECK = True  # P3 (on, D-062)
+OMISSION_MIN_MARGIN_PER_LETTER = 4.0  # P3 threshold, D-062 calibration
+
+_TRUE = frozenset({"1", "true", "on", "yes"})
+_FALSE = frozenset({"0", "false", "off", "no"})
+
+
+@dataclass(frozen=True)
+class RecognitionOptions:
+    """Which Issue 2 changes the real CTC path uses (``D-062``)."""
+
+    small_letters: str  # "share" (P1) or "floor"
+    pronunciation_variants: bool  # P2
+    omission_check: bool  # P3
+
+
+def recognition_options(env: Mapping[str, str] | None = None) -> RecognitionOptions:
+    """Read ``CTC_SMALL_LETTERS``, ``CTC_PRONUNCIATION_VARIANTS`` and ``OMISSION_CHECK``."""
+    env = os.environ if env is None else env
+
+    def flag(name: str, default: bool) -> bool:
+        value = env.get(name)
+        if value is None or value.strip() == "":
+            return default
+        if value.strip().lower() in _TRUE:
+            return True
+        if value.strip().lower() in _FALSE:
+            return False
+        raise ProviderConfigurationError(f"{name} must be 1 or 0")
+
+    small = env.get("CTC_SMALL_LETTERS", "").strip().lower() or DEFAULT_SMALL_LETTERS
+    if small not in ("share", "floor"):
+        raise ProviderConfigurationError("CTC_SMALL_LETTERS must be 'share' or 'floor'")
+    return RecognitionOptions(
+        small_letters=small,
+        pronunciation_variants=flag("CTC_PRONUNCIATION_VARIANTS", DEFAULT_PRONUNCIATION_VARIANTS),
+        omission_check=flag("OMISSION_CHECK", DEFAULT_OMISSION_CHECK),
+    )
+
+
+def live_vocabulary_mapping(options: RecognitionOptions) -> VocabularyMapping:
+    """The C1 vocabulary mapping for the live path (P1 decides the small letters)."""
+    vocabulary = jonatasgrosman_vocabulary()
+    if options.small_letters == "share":
+        return build_vocabulary_mapping(
+            vocabulary,
+            absent_policy=AbsentUnitPolicy.SHARE,
+            shared_sources=SMALL_LETTER_SOURCES,
+        )
+    return build_vocabulary_mapping(vocabulary)
+
+
+def omission_check_config(options: RecognitionOptions) -> OmissionCheckConfig | None:
+    """The P3 check settings, or ``None`` when the check is off."""
+    if not options.omission_check:
+        return None
+    return OmissionCheckConfig(min_margin_per_letter=OMISSION_MIN_MARGIN_PER_LETTER)
 
 
 def _scripted(context: ProviderContext) -> RecognitionProvider:
@@ -104,7 +174,7 @@ def _ctc_baseline(context: ProviderContext) -> RecognitionProvider:
     fallback to the scripted provider.
     """
     vocabulary = jonatasgrosman_vocabulary()
-    mapping = build_vocabulary_mapping(vocabulary)
+    mapping = live_vocabulary_mapping(recognition_options())
     provider = CtcModelProvider(
         lambda: TransformersCtcLoader(vocabulary).load(C1, C1_WEIGHTS_DIR),
         mapping,
@@ -159,7 +229,9 @@ def build_provider(
     return provider
 
 
-def select_aligner(provider: RecognitionProvider | None) -> PassageAligner | None:
+def select_aligner(
+    provider: RecognitionProvider | None, options: RecognitionOptions | None = None
+) -> PassageAligner | None:
     """The aligner for a provider's output (wired under G10, D-055).
 
     ``build_recitation_service`` calls this. Returns the S3 posterior aligner for
@@ -171,7 +243,10 @@ def select_aligner(provider: RecognitionProvider | None) -> PassageAligner | Non
     """
     if provider is None or not provider.info.capabilities.emits_frame_posteriors:
         return None
-    aligner = PosteriorAligner()
+    options = options or recognition_options()
+    aligner = PosteriorAligner(
+        word_variants=word_variant_ids if options.pronunciation_variants else None
+    )
     if not aligner.accepts(provider.info.capabilities):
         raise ProviderConfigurationError("No aligner accepts this provider's frame posteriors")
     return aligner

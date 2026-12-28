@@ -37,6 +37,8 @@ from backend.app.core.recitation_config import load_recitation_config
 from backend.app.services.provider_registry import (
     ProviderContext,
     build_provider,
+    omission_check_config,
+    recognition_options,
     select_aligner,
 )
 from backend.app.services.quran_content import get_quran_content_service
@@ -88,6 +90,7 @@ def build_recitation_service(
         ),
     )
     env = os.environ if environ is None else environ
+    options = recognition_options(env)  # Issue 2 switches (D-062)
     approval = env.get("TAJWEED_ASSESSMENT_APPROVAL")
     tajweed = None
     if approval:
@@ -104,8 +107,9 @@ def build_recitation_service(
         limits=config.limits,
         timeout_ms=timeout_ms,
         content=content,
-        aligner=select_aligner(provider),  # G10 (D-055): S3 posterior aligner for CTC
+        aligner=select_aligner(provider, options),  # G10 (D-055): S3 posterior aligner
         tajweed=tajweed,
+        omission=omission_check_config(options),
     )
 
 

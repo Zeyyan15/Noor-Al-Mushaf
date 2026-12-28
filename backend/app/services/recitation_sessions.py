@@ -51,6 +51,7 @@ from backend.app.core.recitation_config import RecitationLimits
 from backend.app.services.audio_wire import l16_big_endian_to_pcm_s16le
 from backend.app.services.heard_letters import greedy_letters
 from backend.app.services.quran_content import QuranContentService
+from ml.analysis.omission_check import OmissionCheckConfig, OmissionVerifier
 from ml.analysis.tajweed_live import (
     NOT_ASSESSED_RULES,
     LiveSettings,
@@ -82,6 +83,7 @@ from ml.tracking.vocabulary import (
     ErrorCode,
     RecognitionStatus,
     SessionState,
+    TrackingEvent,
     TrackingStatus,
 )
 from ml.tracking.word_tracker import PassageWordTracker
@@ -169,6 +171,8 @@ class _Session:
     seeded_position: int | None = None
     # Tajweed prototype: only for providers that emit frame posteriors (never TEST MODE).
     tajweed: LiveTajweedAnalyzer | None = None
+    # Issue 2 P3 (D-062): whole-Ayah omission check; only for frame-posterior providers.
+    omission: OmissionVerifier | None = None
 
     @property
     def live(self) -> bool:
@@ -236,6 +240,7 @@ class RecitationService:
         tracker: WordTracker | None = None,
         clock: Callable[[], float] = time.monotonic,
         tajweed: LiveSettings | None = None,
+        omission: OmissionCheckConfig | None = None,
     ) -> None:
         self.provider = provider
         self.limits = limits
@@ -251,6 +256,13 @@ class RecitationService:
             thread_name_prefix="recognition",
         )
         self.tajweed_settings = tajweed
+        self.omission_config = (
+            omission
+            if provider is not None
+            and provider.info.capabilities.emits_frame_posteriors
+            and hasattr(self.aligner, "inventory")
+            else None
+        )
         self._tajweed_executor: ThreadPoolExecutor | None = None
         if (
             tajweed is not None
@@ -322,6 +334,7 @@ class RecitationService:
             session.ended_at = now
             aligner, stream = session.aligner, session.stream
             session.tracker = session.aligner = session.stream = None
+            session.omission = None  # drops its buffered frame scores
             if session.tajweed is not None:
                 session.tajweed.close()  # drops its audio; results stay readable
             if aligner is not None:
@@ -417,6 +430,13 @@ class RecitationService:
                     [(w.word_id, w.passage_word_index, w.display_text) for w in passage.words],
                     self.tajweed_settings,
                     self._tajweed_executor,
+                )
+            if self.omission_config is not None:
+                session.omission = OmissionVerifier(
+                    passage,
+                    self.aligner.inventory,  # type: ignore[attr-defined]
+                    self.omission_config,
+                    getattr(self.aligner, "word_variants", None),
                 )
             self._sessions[session_id] = session
         return self._response(session)
@@ -687,6 +707,39 @@ class RecitationService:
             except Exception as exc:
                 logger.warning("Tajweed observe failed: %s", type(exc).__name__)
         del samples
+        events = list(decision.events)
+        details = [
+            TrackingEventDetail(
+                event=d.event,
+                positions=list(d.positions),
+                word_ids=list(d.word_ids),
+                from_position=d.from_position,
+                from_word_id=d.from_word_id,
+            )
+            for d in decision.event_details
+        ]
+        message = None
+        if session.omission is not None:
+            missed = self._omission_findings(session, result, hypotheses, decision)
+            reported = {
+                p for d in details if d.event is TrackingEvent.SKIP_DETECTED for p in d.positions
+            }
+            for finding in missed:
+                if reported.intersection(finding.positions):
+                    continue
+                details.append(
+                    TrackingEventDetail(
+                        event=TrackingEvent.SKIP_DETECTED,
+                        positions=list(finding.positions),
+                        word_ids=list(finding.word_ids),
+                    )
+                )
+                if TrackingEvent.SKIP_DETECTED not in events:
+                    events.append(TrackingEvent.SKIP_DETECTED)
+                message = (
+                    f"Possibly missed Ayah {finding.ayah_id}: the audio fits better without it "
+                    "(omission check, model evidence; not a confirmed mistake)."
+                )
         info = provider.info
         try:  # display only (D-060); never used for tracking
             heard = greedy_letters(result.frame_posteriors)
@@ -705,17 +758,9 @@ class RecitationService:
             score_calibrated=decision.score_calibrated,
             uncertainty_reason=decision.uncertainty_reason,
             error_code=None,
-            events=list(decision.events),
-            event_details=[
-                TrackingEventDetail(
-                    event=d.event,
-                    positions=list(d.positions),
-                    word_ids=list(d.word_ids),
-                    from_position=d.from_position,
-                    from_word_id=d.from_word_id,
-                )
-                for d in decision.event_details
-            ],
+            message=message,
+            events=events,
+            event_details=details,
             heard_letters=heard,
             provider_id=info.provider_id,
             provider_kind=info.kind,
@@ -727,6 +772,22 @@ class RecitationService:
                 server_total_ms=max(0.0, (t_s - received_at) * 1000),
             ),
         )
+
+    @staticmethod
+    def _omission_findings(session: _Session, result, hypotheses, decision) -> tuple:
+        """P3 (D-062): never fails a chunk; any error just means no finding."""
+        assert session.omission is not None
+        try:
+            confirmed = (
+                decision.position if decision.status is TrackingStatus.POSITION_AVAILABLE else None
+            )
+            covered = hypotheses.candidates[0].covered_positions if hypotheses.candidates else ()
+            return session.omission.observe(
+                result.frame_posteriors, confirmed_position=confirmed, covered_positions=covered
+            )
+        except Exception as exc:
+            logger.warning("Omission check failed: %s", type(exc).__name__)
+            return ()
 
     def tajweed_report(self, session_id: str) -> dict[str, object]:
         """The session's Tajweed prototype results, or why there are none."""

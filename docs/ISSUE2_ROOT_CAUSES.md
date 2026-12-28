@@ -62,7 +62,7 @@ path (an "entry"), and the words before an entry are not evidence. Because confi
 sparse, most correctly recited words are passed the same way, so a missing Ayah cannot be
 told apart from normal tracking. *Frozen: `posterior_aligner.py`, `word_tracker.py`.*
 
-## Proposed changes (none applied; each needs approval)
+## Proposed changes (P1-P3 approved and applied 2026-12-29, D-062; P4 separate)
 
 | ID | Change | Where | Expected effect | Safety check before adoption |
 |---|---|---|---|---|
@@ -73,3 +73,42 @@ told apart from normal tracking. *Frozen: `posterior_aligner.py`, `word_tracker.
 
 Uncertain recognition stays separate from confirmed mistakes throughout: a flag is shown only
 from a confirmed tracker decision and remains "Possible, not confirmed".
+
+## Results after P1-P3 (D-062, 2026-12-29)
+
+Measured on validation reciters 4, 12 and 27 only (headline clips held out, test reciters never
+opened). Dataset-reference diagnostics (D-050), not the 85% headline. Same sets, seed and
+default tracker/aligner settings as the E0 tuning run.
+
+| Set | Settings | Exact | Coverage | Confirmed-only | FCR | Wrong-passage FCR | D-027 | Align p95 |
+|---|---|---|---|---|---|---|---|---|
+| A | previous | 43.0% | 63.7% | 67.5% | 32.5% | 0.7% | 0 | 43 ms |
+| A | P1 | 43.3% | 62.7% | 69.1% | 30.9% | 0.7% | 0 | 43 ms |
+| A | P1+P2 | 56.7% | 69.7% | 81.3% | 18.7% | 1.7% | 0 | 48 ms |
+| B | previous | 46.3% | 60.7% | 76.4% | 23.6% | 1.3% | 0 | 44 ms |
+| B | P1 | 47.0% | 60.7% | 77.5% | 22.5% | 1.3% | 0 | 46 ms |
+| B | P1+P2 | 61.0% | 71.3% | 85.5% | 14.5% | 1.7% | 0 | 47 ms |
+
+- P1 alone changes little; P1+P2 together is the large gain. The full D-027 synthetic suite
+  (84 tests, six pairs) passes with variants on and off.
+- "Unclear" flags on the 300 correctly recited set A clips: 36 words (previous) and 37 (P1+P2).
+  Those flags come mostly from the model's acoustic confusions (RC3), which only P4 can address.
+- Wrong-passage FCR rose to 1.7%: within the 2% limit, but close to it.
+
+P3 omission check, calibrated on 60 complete Juz 30 recitations (as recited) and 255 runs with
+one interior Ayah cut, replayed through aligner, tracker and check (P1+P2 on):
+
+- correct recitation: no report at any threshold ≥ 0; highest margin −1.87 nats/letter;
+- with one margin per Ayah, the twin of a cut Ayah (94:5/94:6, 102:3/102:4, 102:6/102:7) was
+  sometimes the better fit, so the check reports only the best Ayah of a jump and withholds
+  Ayahs with a near-identical neighbour (letter similarity ≥ 0.8);
+- with margin ≥ 4.0: 196/255 cut Ayahs named, 0 named wrongly, 10 withheld as ambiguous; the
+  other 49 were never jumped over by a confirmation, so no check could run.
+
+Real-time streaming check through the live API (backend with all three on): as recited, 0 of 9
+streams gave a missed-Ayah report; with one Ayah cut, 3 of 9 reported it (93:5, 97:3 twice) and
+none named a wrong Ayah. The six misses had too few confirmations after the gap (short Surahs
+112 and 103), so the check never ran: omission detection depends on the tracker confirming a
+word after the missed Ayah.
+
+Not yet done: a physical-microphone test by the project owner.
