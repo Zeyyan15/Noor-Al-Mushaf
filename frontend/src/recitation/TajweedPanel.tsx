@@ -27,6 +27,8 @@ export function wordLabel(wordId: string): string {
 }
 
 function countsLine(r: TajweedResult): string | null {
+  // Only for a possible issue: long holds are not measured as true counts (study §5.4).
+  if (r.outcome !== "POSSIBLE_ISSUE") return null;
   if (r.measured_counts === null || r.required_counts === null) return null;
   return `About ${r.measured_counts.toFixed(1)} counts measured; the rule needs ${r.required_counts}.`;
 }

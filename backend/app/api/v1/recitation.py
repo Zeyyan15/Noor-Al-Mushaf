@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import time
 from collections.abc import Mapping
 from functools import lru_cache
@@ -37,6 +38,7 @@ from backend.app.services.provider_registry import ProviderContext, build_provid
 from backend.app.services.quran_content import get_quran_content_service
 from backend.app.services.recitation_sessions import RecitationService
 from ml.analysis.tajweed import RULE_NAMES
+from ml.analysis.tajweed_live import check_tajweed_activation, mvp_live_settings
 from ml.tracking.contracts import AUDIO_CONTENT_TYPE
 
 router = APIRouter(prefix=f"{API_PREFIX}/recitation/sessions", tags=["recitation"])
@@ -81,11 +83,19 @@ def build_recitation_service(
             scripted_script=config.scripted_script,
         ),
     )
+    env = os.environ if environ is None else environ
+    approval = env.get("TAJWEED_ASSESSMENT_APPROVAL")
+    tajweed = None
+    if approval:
+        # D-007: off unless a validation approval is recorded; refuses a malformed value.
+        check_tajweed_activation(approval)
+        tajweed = mvp_live_settings()
     return RecitationService(
         provider=provider,
         limits=config.limits,
         timeout_ms=config.recognition.timeout_ms,
         content=content,
+        tajweed=tajweed,
     )
 
 

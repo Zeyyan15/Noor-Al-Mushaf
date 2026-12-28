@@ -427,16 +427,24 @@ def assess(
             continue
         counts = m.interval_ms / count_ms
         boundary = (NATURAL_COUNTS + required) / 2 if required > NATURAL_COUNTS else required / 2
+        # The study (docs/TAJWEED_ASSESSMENT.md §5) found long madds are not measured as
+        # true counts, so the text says only what the check supports: lengthened or not.
+        if rule is Rule.GHUNNAH:
+            short, held = "The nasal sound was shorter", "The nasal sound was held"
+        else:
+            short = "The vowel was not held noticeably longer than your natural madd"
+            held = "The vowel was held longer than your natural madd"
         if counts < boundary:
             outcome = Outcome.POSSIBLE_ISSUE
             evidence = (
-                f"Measured about {counts:.1f} counts; this rule needs {required:g}. "
-                f"Lengths are estimated from letter timing and are not validated."
+                f"{short} (about {counts:.1f} of your counts; this rule needs {required:g}). "
+                "Timing is estimated from letter positions and is not validated."
             )
         else:
             outcome = Outcome.NO_ISSUE_DETECTED
             evidence = (
-                f"Measured about {counts:.1f} counts (needs {required:g}). This checks length only."
+                f"{held}, as this rule needs. This checks only whether it was lengthened, "
+                "not the exact number of counts."
             )
         out.append(
             TajweedResult(

@@ -43,7 +43,7 @@ No model or dataset was downloaded for this work, and nothing was trained (`D-02
 | Madd muttasil | Maddah, then a hamza in the same word | Mushaf setting (4 counts for the validation Mushafs) | **Assessed** |
 | Madd lazim | Maddah, then a letter with shadda or sukun | 6 counts | **Assessed** |
 | Madd munfasil | Maddah at the end of a word, next word in the same Ayah starts with a hamza | Depends on the recitation style | Assessed **only if a style is set**; otherwise `NOT_ASSESSED` |
-| Ghunnah | ن or م with shadda | 2 counts | **Assessed** (length only) |
+| Ghunnah | ن or م with shadda | 2 counts | Measured (length only); **off in the MVP settings** (5.7% false alarms, §5.5) |
 | Qalqalah | ق ط ب ج د with sukun | An audible rebound | Rebound energy **measured, but `NOT_ASSESSED`** (no validated threshold) |
 | Noon sakinah and tanween rules, Makharij, Sifaat, nasality quality | | | `NOT_ASSESSED` |
 
@@ -127,6 +127,38 @@ This is the only evidence that the check can detect a real shortening. It comes 
 6. **Qalqalah rebounds are present** (10–16 dB), but there is no labelled weak-qalqalah data to set a threshold, so it stays `NOT_ASSESSED`.
 7. **Nothing here measures learner-mistake detection.** That needs §6.
 
+### 5.5 Rule-by-rule verdict for the MVP
+
+| Rule | Measurement meaningful? | Assessable from this audio? | Main limitation | In the MVP? |
+|---|---|---|---|---|
+| Madd muttasil | Partly. It cleanly separates "lengthened" from "natural length", but not true counts | Yes, after 3 natural madds calibrate the tempo | Cannot tell 3 counts from 4; 4.1% false alarms on expert audio | **Yes**, as a "not lengthened" check |
+| Madd lazim | Same as muttasil | Yes, but rare (4 sites in Juz 30) | Only 12 study sites, so the false-alarm rate is unknown (0/12) | **Yes**, same wording, but its evidence is the weakest |
+| Madd munfasil | Yes, for 2 against 4 counts (AUC 0.98) | Only if the learner chooses a style (2 or 4 counts) | Both styles are correct Hafs recitation; a style must never be assumed | **Only with a chosen style**, otherwise `NOT_ASSESSED` |
+| Ghunnah | Weak. It reads short (median 1.5–1.8 against 2) | Length only, not nasality | 5.7% false alarms on expert audio | **No** (`NOT_ASSESSED` in the MVP settings) |
+| Qalqalah | A bounce is measurable (10–16 dB) | No decision rule | No labelled weak-qalqalah data to set a threshold | **No** (`NOT_ASSESSED`) |
+| Noon sakinah and tanween, Makharij, Sifaat | Not measured | No | Needs phoneme-level models and expert labels | **No** |
+
+**Confidence.** The MVP reports no confidence number. A per-result number would imply a calibration that does not exist. Confidence is expressed through:
+- the outcome itself: `UNCERTAIN` whenever the tempo is not calibrated, a pause falls inside the span, or the alignment fails;
+- the evidence text.
+
+The decision margin is visible as the measured count against the halfway threshold for possible issues. After the §6 validation, a calibrated confidence can be fitted from the reviewers' labels.
+
+**Wording (changed 2026-12-28).** "No issue" results no longer show a count, because long holds are not measured as true counts. The text says the vowel "was held longer than your natural madd" and that only lengthening is checked. Possible-issue results keep the count, since those values are near natural length, where the scale holds.
+
+**MVP settings.** `ml/analysis/tajweed_live.py`, `mvp_live_settings()`:
+- muttasil 4 counts and lazim 6 counts;
+- munfasil only when given a style;
+- ghunnah off;
+- calibration after 3 natural madds;
+- all values fixed before the study.
+
+Live activation needs **both**:
+1. `TAJWEED_ASSESSMENT_APPROVAL="D-007:<decision id>"`. Any other value stops startup, and without it Tajweed is off.
+2. A posterior-emitting provider, which needs G10.
+
+The scripted TEST MODE provider never produces Tajweed results.
+
 ## 6. Validation needed before any result is shown
 
 1. **Reviewers:** at least two qualified Quran teachers, recorded by role only, as for A-4.
@@ -146,4 +178,4 @@ This is the only evidence that the check can detect a real shortening. It comes 
 - It runs at most one job at a time on its own worker thread, and skips work when busy.
 - It keeps bounded buffers and drops the audio when the session ends.
 - API-19 returns the results.
-- In the current live app, `build_recitation_service` passes no Tajweed settings, and the scripted TEST MODE provider emits no posteriors. API-19 therefore always reports the assessment as unavailable, and the panel says so.
+- In the current live app, `build_recitation_service` passes Tajweed settings only with a `D-007:` approval (none is recorded), and even then only a posterior-emitting provider (G10) creates an analyser, and the scripted TEST MODE provider emits no posteriors. API-19 therefore always reports the assessment as unavailable, and the panel says so.

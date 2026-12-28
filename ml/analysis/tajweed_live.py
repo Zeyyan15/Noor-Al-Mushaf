@@ -63,6 +63,47 @@ class LiveSettings:
     max_results: int
 
 
+TAJWEED_GATE = "D-007"
+
+
+class TajweedActivationRefusedError(RuntimeError):
+    """Live Tajweed assessment was requested without a recorded D-007 approval."""
+
+
+def check_tajweed_activation(approval: str | None) -> str:
+    """Live Tajweed results need a recorded D-007 approval reference (``"D-007:<id>"``)."""
+    if not approval or not approval.strip().startswith(f"{TAJWEED_GATE}:"):
+        raise TajweedActivationRefusedError(
+            "live Tajweed assessment stays off until D-007 validation is approved and "
+            f"recorded; set TAJWEED_ASSESSMENT_APPROVAL='{TAJWEED_GATE}:<decision id>'"
+        )
+    return approval.strip()
+
+
+def mvp_live_settings(*, munfasil_counts: float | None = None) -> LiveSettings:
+    """The MVP rule set, from ``docs/TAJWEED_ASSESSMENT.md`` §5 (fixed before the study).
+
+    Assessed: madd muttasil (4 counts) and madd lazim (6) as "not lengthened" checks;
+    madd munfasil only when the learner's style is given. Ghunnah is not assessed in
+    the MVP: its false-alarm rate on expert audio was 5.7%. Thresholds are not tuned.
+    """
+    return LiveSettings(
+        measurement=MeasurementSettings(
+            pause_floor_db=35.0, max_pause_frames=8, qalqalah_window_frames=8
+        ),
+        assessment=AssessmentSettings(
+            muttasil_counts=4,
+            lazim_counts=6,
+            ghunnah_counts=2,
+            munfasil_counts=munfasil_counts,
+            assess_ghunnah=False,
+        ),
+        calibration_min=3,
+        max_buffer_s=60.0,
+        max_results=500,
+    )
+
+
 class LiveTajweedAnalyzer:
     def __init__(
         self,

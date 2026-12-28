@@ -289,3 +289,46 @@ def test_nothing_is_logged_while_processing(caplog: pytest.LogCaptureFixture) ->
 
 def test_scripted_provider_keeps_the_text_aligner() -> None:
     assert select_aligner(None) is None
+
+
+# -- CPU limit: larger inference steps (min_step_s) --------------------------------------------
+
+
+def _stepped(model: FakeModel, step: float) -> CtcModelProvider:
+    return CtcModelProvider(
+        lambda: model,
+        MAPPING,
+        StreamingSettings(left_context_s=1.0, max_chunk_s=1.0, min_step_s=step),
+        activation_approval=TEST_APPROVAL,
+        licence_ref="D-044",
+        version="candidate",
+    )
+
+
+def test_min_step_runs_the_model_every_second_chunk_without_losing_frames() -> None:
+    model = FakeModel()
+    provider = _stepped(model, 1.0)
+    provider.load()
+    stream = provider.open_stream(uuid4())
+    out = [provider.process(stream, chunk(seq)) for seq in range(4)]
+    assert [r.status for r in out] == [RecognitionStatus.OK] * 4
+    assert [r.frame_posteriors is None for r in out] == [True, False, True, False]
+    assert [r.frame_posteriors.start_ms for r in out if r.frame_posteriors] == [0, 1000]
+    assert [r.frame_posteriors.num_frames for r in out if r.frame_posteriors] == [50, 50]
+    assert len(model.window_lengths) == 2  # half the model calls
+    assert max(model.window_lengths) <= 16000 + 16000  # context + one step
+
+
+def test_min_step_zero_is_the_original_behaviour() -> None:
+    model = FakeModel()
+    provider = _stepped(model, 0.0)
+    provider.load()
+    stream = provider.open_stream(uuid4())
+    out = [provider.process(stream, chunk(seq)) for seq in range(3)]
+    assert [r.frame_posteriors.num_frames for r in out] == [25, 25, 25]
+    assert len(model.window_lengths) == 3
+
+
+def test_min_step_must_not_be_negative() -> None:
+    with pytest.raises(ValueError, match="min_step_s"):
+        StreamingSettings(left_context_s=1.0, max_chunk_s=1.0, min_step_s=-0.5)

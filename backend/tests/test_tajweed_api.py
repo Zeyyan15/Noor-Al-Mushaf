@@ -235,3 +235,63 @@ def test_tajweed_does_not_change_tracking(serve) -> None:
         return [(u["status"], u["last_valid_position"]) for u in updates]
 
     assert statuses(None) == statuses(TAJWEED)
+
+
+# -- D-007 activation gate ------------------------------------------------------------------------
+
+
+def test_live_tajweed_is_off_without_a_d007_approval() -> None:
+    from backend.app.api.v1.recitation import build_recitation_service
+    from backend.app.core.recitation_config import PROVIDER_ENV
+    from backend.tests.test_scripted_provider import settings_for
+
+    service = build_recitation_service(
+        settings_for("development"), environ={PROVIDER_ENV: "scripted"}
+    )
+    try:
+        assert service.tajweed_settings is None
+    finally:
+        service.shutdown()
+
+
+@pytest.mark.parametrize("value", ["yes", "G10:D-052", "D-0077", "approved"])
+def test_a_malformed_tajweed_approval_stops_startup(value) -> None:
+    from backend.app.api.v1.recitation import build_recitation_service
+    from backend.app.core.recitation_config import PROVIDER_ENV
+    from backend.tests.test_scripted_provider import settings_for
+    from ml.analysis.tajweed_live import TajweedActivationRefusedError
+
+    with pytest.raises(TajweedActivationRefusedError):
+        build_recitation_service(
+            settings_for("development"),
+            environ={PROVIDER_ENV: "scripted", "TAJWEED_ASSESSMENT_APPROVAL": value},
+        )
+
+
+def test_a_d007_approval_alone_does_not_assess_test_mode_audio() -> None:
+    """The scripted provider emits no frame posteriors, so no analyzer exists (G10 also needed)."""
+    from backend.app.api.v1.recitation import build_recitation_service
+    from backend.app.core.recitation_config import PROVIDER_ENV
+    from backend.tests.test_scripted_provider import settings_for
+
+    service = build_recitation_service(
+        settings_for("development"),
+        environ={PROVIDER_ENV: "scripted", "TAJWEED_ASSESSMENT_APPROVAL": "D-007:test"},
+    )
+    try:
+        assert service.tajweed_settings is not None
+        assert service.tajweed_settings.assessment.assess_ghunnah is False
+        assert service._tajweed_executor is None
+    finally:
+        service.shutdown()
+
+
+def test_mvp_settings_match_the_study() -> None:
+    from ml.analysis.tajweed_live import mvp_live_settings
+
+    s = mvp_live_settings()
+    assert (s.assessment.muttasil_counts, s.assessment.lazim_counts) == (4, 6)
+    assert s.assessment.munfasil_counts is None
+    assert s.assessment.assess_ghunnah is False
+    assert s.calibration_min == 3
+    assert mvp_live_settings(munfasil_counts=4).assessment.munfasil_counts == 4

@@ -160,7 +160,9 @@ def test_short_madd_is_a_possible_issue_and_long_is_not() -> None:
     )
     assert short.outcome is Outcome.POSSIBLE_ISSUE and short.measured_counts == 2.5
     assert ok.outcome is Outcome.NO_ISSUE_DETECTED
-    assert "length only" in ok.evidence  # never phrased as "correct Tajweed"
+    assert "only whether it was lengthened" in ok.evidence  # caveat kept
+    assert "correct" not in ok.evidence.lower()  # never phrased as "correct Tajweed"
+    assert "counts" in short.evidence and "not validated" in short.evidence
 
 
 def test_lazim_boundary_is_the_midpoint() -> None:

@@ -73,9 +73,11 @@ class StreamingSettings:
     """Audio already heard that is re-run with each new chunk, for acoustic context."""
     max_chunk_s: float
     """Largest single chunk accepted (A6 sends 0.5 s chunks)."""
+    min_step_s: float = 0.0
+    """CPU limit: run the model only after this much new audio (0: on every chunk)."""
 
     def __post_init__(self) -> None:
-        for name in ("left_context_s", "max_chunk_s"):
+        for name in ("left_context_s", "max_chunk_s", "min_step_s"):
             value = getattr(self, name)
             if not (isinstance(value, int | float) and math.isfinite(value)):
                 raise ValueError(f"{name} must be a finite number")
@@ -83,6 +85,8 @@ class StreamingSettings:
             raise ValueError("left_context_s must not be negative")
         if self.max_chunk_s <= 0:
             raise ValueError("max_chunk_s must be positive")
+        if self.min_step_s < 0:
+            raise ValueError("min_step_s must not be negative")
 
 
 class _CtcStream:
@@ -230,7 +234,10 @@ class CtcModelProvider:
 
         if handle.window is None:
             handle.window = SlidingWindowCtc(
-                model, self._mapping, left_context_s=self.settings.left_context_s
+                model,
+                self._mapping,
+                left_context_s=self.settings.left_context_s,
+                min_step_s=self.settings.min_step_s,
             )
         try:
             step = handle.window.push(new)

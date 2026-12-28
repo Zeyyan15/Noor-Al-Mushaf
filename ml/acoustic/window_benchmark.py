@@ -56,7 +56,7 @@ def _pct(values: Sequence[float]) -> dict[str, float | int]:
     }
 
 
-def run(clips_per_reciter: int, contexts: Sequence[float]) -> dict:
+def run(clips_per_reciter: int, contexts: Sequence[float], steps: Sequence[float] = (0.0,)) -> dict:
     setup = ex._setup(RunPurpose.VALIDATION_DIAGNOSTIC, "validation")
     model = setup.model._model  # uncached: every window is a real model call
     held = _headline_uids()
@@ -83,15 +83,21 @@ def run(clips_per_reciter: int, contexts: Sequence[float]) -> dict:
         "contexts": {},
         "not_measured": "D-026 end-to-end latency (capture, network, browser); needs live test",
     }
-    for context in contexts:
+    for context, step_s in [(c, st) for c in contexts for st in steps]:
         inference, alignment, tracking, windows = [], [], [], []
+        queue_delay: list[float] = []  # simulated: chunks arrive every 0.5 s, FIFO processing
+        compute_s = 0.0
+        total: list[float] = []  # per chunk: inference (if run) + alignment + tracking
         audio_s = 0.0
         for c in chosen:
             samples = setup.readers[c.moshaf_id].samples(c.segment_index)
             pcm = np.clip(np.round(samples * 32767), -32768, 32767).astype(np.int16)
             audio_s += pcm.size / 16000
             passage = setup.catalog.passage_for(c.surah_number, PassageMode.SURAH)
-            window = SlidingWindowCtc(model, setup.mapping, left_context_s=context)
+            window = SlidingWindowCtc(
+                model, setup.mapping, left_context_s=context, min_step_s=step_s
+            )
+            free_at = 0.0
             aligner = PosteriorAligner().start(passage)
             tracker = PassageWordTracker().start(passage)
             for seq, i in enumerate(range(0, pcm.size, CHUNK)):
@@ -111,27 +117,36 @@ def run(clips_per_reciter: int, contexts: Sequence[float]) -> dict:
                 t2 = time.perf_counter()
                 tracker.update(hyp)
                 t3 = time.perf_counter()
+                arrival = (seq + 1) * CHUNK / 16000  # the chunk's audio has been heard
+                free_at = max(free_at, arrival) + (t3 - t0)
+                compute_s += t3 - t0
+                total.append((t3 - t0) * 1000)
                 if step.window_samples:
                     inference.append((t1 - t0) * 1000)
                     windows.append(step.window_samples / 16)
+                    queue_delay.append((free_at - arrival) * 1000)
                 alignment.append((t2 - t1) * 1000)
                 tracking.append((t3 - t2) * 1000)
             aligner.close()
-        total = [a + b + c for a, b, c in zip(inference, alignment, tracking, strict=False)]
-        p95_total = float(np.percentile(total, 95)) if total else None
         out["audio_s"] = round(audio_s, 1)
-        out["contexts"][f"{context:g}s"] = {
+        key = f"{context:g}s" if not step_s else f"{context:g}s/step{step_s:g}s"
+        out["contexts"][key] = {
             "inference": _pct(inference),
             "alignment": _pct(alignment),
             "tracking": _pct(tracking),
             "compute_per_chunk": _pct(total),
             "window_ms": _pct(windows),
-            "keeps_up_in_real_time": p95_total is not None and p95_total < 500,
-            "estimated_highlight_delay_s_p95": (
-                None if p95_total is None else round(0.5 + p95_total / 1000, 2)
+            "real_time_factor": round(compute_s / audio_s, 2) if audio_s else None,
+            "keeps_up_in_real_time": bool(audio_s and compute_s / audio_s < 1.0),
+            "simulated_processing_delay_ms": _pct(queue_delay),
+            "delay_note": (
+                "per update: time from the end of the newest audio to the end of its "
+                "processing, with chunks arriving every 0.5 s and a FIFO backlog (reset per "
+                "clip); excludes capture, network and browser (not D-026); with min_step_s "
+                "an update also waits up to one step for its audio"
             ),
         }
-        print(f"context {context:g}s done", flush=True)
+        print(f"{key} done", flush=True)
     return out
 
 
@@ -139,8 +154,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--clips", type=int, default=10, help="clips per reciter")
     parser.add_argument("--contexts", type=float, nargs="+", default=[2.0, 4.0])
+    parser.add_argument(
+        "--steps", type=float, nargs="+", default=[0.0], help="min_step_s values (0: every chunk)"
+    )
     args = parser.parse_args(argv)
-    result = run(args.clips, args.contexts)
+    result = run(args.clips, args.contexts, args.steps)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     path = OUT_DIR / f"window-latency-{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}.json"
     path.write_text(json.dumps(result, indent=2), encoding="utf-8")

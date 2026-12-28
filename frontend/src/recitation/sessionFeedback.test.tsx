@@ -81,6 +81,7 @@ test("results show rule, word, outcome, counts and guidance only for a possible 
   assert.match(html, /Surah 78, Ayah 1, word 6/);
   assert.match(html, new RegExp(OUTCOME_LABELS.POSSIBLE_ISSUE));
   assert.match(html, /No issue detected within this check/);
+  assert.equal((html.match(/counts measured/g) ?? []).length, 1); // only the possible issue shows counts
   assert.equal((html.match(/Guidance:/g) ?? []).length, 1);
   assert.match(html, /Not validated by qualified Tajweed teachers/);
   assert.doesNotMatch(html, /correct recitation|Tajweed-correct|\d+%/);
