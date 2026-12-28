@@ -261,6 +261,8 @@ export interface TrackingUpdate {
   events: TrackingEvent[];
   /** F-04: word details for SKIP_DETECTED, LOW_MATCH_WORD and RESTART (only with POSITION_AVAILABLE). */
   event_details?: TrackingEventDetail[];
+  /** D-060: raw letters the model heard in this chunk (greedy CTC). Display only, never a confirmed reading. */
+  heard_letters?: string | null;
   provider_id: string;
   provider_kind: ProviderKind;
   stream_start_ms: number;

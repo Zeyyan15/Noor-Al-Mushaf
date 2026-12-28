@@ -288,6 +288,15 @@ class TrackingUpdate(ContractModel):
     message: str | None = Field(default=None, max_length=300)
     events: list[TrackingEvent]
     event_details: list[TrackingEventDetail] = Field(default_factory=list)
+    heard_letters: str | None = Field(
+        default=None,
+        max_length=200,
+        description=(
+            "Raw letters the model heard in this chunk's new frames (greedy CTC; "
+            "D-060). Not a confirmed reading and not used for tracking. Null when the "
+            "provider gives no frame probabilities or the model did not run."
+        ),
+    )
     provider_id: str = Field(min_length=1)
     provider_kind: ProviderKind
     stream_start_ms: int = Field(ge=0)

@@ -53,7 +53,7 @@ import {
 import type { CapturedChunk } from "../audio/chunker.ts";
 import { MicCapture, type AudioEnvironment, type MicState } from "../audio/micCapture.ts";
 import type { MicError } from "../audio/micErrors.ts";
-import { nextMarks, type MistakeMark } from "./mistakeMarks.ts";
+import { nextHeard, nextMarks, type MistakeMark } from "./mistakeMarks.ts";
 
 export type RecitationPhase = "idle" | "starting" | "recording" | "paused" | "resuming" | "stopping" | "failed";
 
@@ -116,6 +116,8 @@ export interface RecitationSnapshot {
   inputLevelDb: number | null;
   /** What the server answered, newest last: status changes, confirmations and rejections only. */
   activity: readonly ActivityEvent[];
+  /** D-060: rolling raw letters the model heard (real recognition only); display context. */
+  heard: string;
 }
 
 /** One entry of the recognition activity log (always a server answer; never computed here). */
@@ -221,6 +223,7 @@ export const initialSnapshot: RecitationSnapshot = {
   tajweed: { kind: "none" },
   inputLevelDb: null,
   activity: [],
+  heard: "",
 };
 
 const SESSION_GONE: ReadonlySet<ErrorCode> = new Set<ErrorCode>(["SESSION_NOT_FOUND", "SESSION_NOT_ACTIVE"]);
@@ -586,6 +589,7 @@ export class RecitationController {
         this.providerFailures = 0;
         this.consecutiveRejections = 0;
         const confirmed = nextConfirmed(this.snap.confirmed, outcome.body);
+        const heard = nextHeard(this.snap.heard, outcome.body);
         const stats = this.snap.stats;
         const status = outcome.body.status;
         const tracked =
@@ -600,7 +604,8 @@ export class RecitationController {
           },
           lastUpdate: outcome.body,
           // F-05: marks only from an answer that is also accepted as the new position.
-          mistakes: nextMarks(this.snap.mistakes, this.snap.confirmed?.sequence ?? null, outcome.body),
+          mistakes: nextMarks(this.snap.mistakes, this.snap.confirmed?.sequence ?? null, outcome.body, heard),
+          heard,
           confirmed,
           latestStatus: outcome.body.status,
           counts: { ...counts, confirmed: counts.confirmed + 1 },

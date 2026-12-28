@@ -1434,11 +1434,17 @@ body {
   box-shadow: 0 0 0 1px var(--hl-held-ring);
   outline-color: var(--hl-held-ring);
 }
-.app-root[data-theme="dark"] .word-mark-skipped {
-  border-bottom-color: #f0a15a;
-}
+.app-root[data-theme="dark"] .word-mark-skipped,
 .app-root[data-theme="dark"] .word-mark-unclear {
-  border-bottom-color: #f08c78;
+  color: #ff8f80;
+  background: rgba(255, 143, 128, 0.12);
+  border-bottom-color: #ff8f80;
+}
+.app-root[data-theme="dark"] .mistake-item-skipped .mistake-kind,
+.app-root[data-theme="dark"] .mistake-item-unclear .mistake-kind,
+.app-root[data-theme="dark"] .mistake-item-skipped > .mistake-arabic,
+.app-root[data-theme="dark"] .mistake-item-unclear > .mistake-arabic {
+  color: #ff8f80;
 }
 .app-root[data-theme="dark"] .word-mark-restart {
   border-bottom-color: #8cc0ea;

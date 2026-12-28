@@ -49,6 +49,7 @@ from backend.app.api.v1.schemas import (
 )
 from backend.app.core.recitation_config import RecitationLimits
 from backend.app.services.audio_wire import l16_big_endian_to_pcm_s16le
+from backend.app.services.heard_letters import greedy_letters
 from backend.app.services.quran_content import QuranContentService
 from ml.analysis.tajweed_live import (
     NOT_ASSESSED_RULES,
@@ -687,6 +688,10 @@ class RecitationService:
                 logger.warning("Tajweed observe failed: %s", type(exc).__name__)
         del samples
         info = provider.info
+        try:  # display only (D-060); never used for tracking
+            heard = greedy_letters(result.frame_posteriors)
+        except Exception:  # never fail a chunk over a display aid
+            heard = None
         t_s = time.perf_counter()
         return TrackingUpdate(  # 11 (NO_SPEECH -> WAITING) and 12
             session_id=session.session_id,
@@ -711,6 +716,7 @@ class RecitationService:
                 )
                 for d in decision.event_details
             ],
+            heard_letters=heard,
             provider_id=info.provider_id,
             provider_kind=info.kind,
             stream_start_ms=headers.stream_start_ms,

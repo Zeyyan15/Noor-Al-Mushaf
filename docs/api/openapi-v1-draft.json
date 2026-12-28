@@ -1288,6 +1288,19 @@
             "title": "Events",
             "type": "array"
           },
+          "heard_letters": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Raw letters the model heard in this chunk's new frames (greedy CTC; D-060). Not a confirmed reading and not used for tracking. Null when the provider gives no frame probabilities or the model did not run.",
+            "title": "Heard Letters"
+          },
           "last_valid_position": {
             "anyOf": [
               {

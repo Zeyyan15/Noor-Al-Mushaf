@@ -156,3 +156,15 @@ test("explanations and evidence labels do not change the Quran text", () => {
   const plain = passageText(render(null));
   assert.equal(passageText(render(summary([mark("skipped", 1), mark("restart", 0, { fromPosition: 3, fromWordId: word(3).wordId })]))), plain);
 });
+
+test("D-060: a flagged word shows where it is and the raw letters heard there, labelled as unconfirmed", () => {
+  const html = render(
+    summary([mark("unclear", 4, { heard: "xyz abc" }), mark("skipped", 1)], { providerKind: "TEMPORARY_BASELINE", testMode: false }),
+  );
+  const [s, a, w] = word(4).wordId.split(":");
+  assert.ok(html.includes(`Surah ${s}, Ayah ${a}, word ${w}`));
+  assert.ok(html.includes("heard around here (raw model letters, not a confirmed reading)"));
+  assert.ok(html.includes("xyz abc"));
+  assert.equal(html.split("raw model letters").length - 1, 1); // only the mark that has heard letters
+  assert.deepEqual(marked(html), { "1": "skipped", "4": "unclear" });
+});

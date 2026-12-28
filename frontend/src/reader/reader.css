@@ -303,12 +303,18 @@ body {
   border-bottom: 3px solid transparent;
 }
 
+/* Issue 2 (D-060): a word the tracker flagged as possibly wrong (not heard, or a
+   weak match) is shown in red; the line style still tells the two kinds apart. */
 .word-mark-skipped {
+  color: #b42318;
+  background: rgba(180, 35, 24, 0.08);
   border-bottom-style: dashed;
-  border-bottom-color: #bc4c00;
+  border-bottom-color: #b42318;
 }
 
 .word-mark-unclear {
+  color: #b42318;
+  background: rgba(180, 35, 24, 0.08);
   border-bottom-style: double;
   border-bottom-color: #b42318;
 }
@@ -316,6 +322,23 @@ body {
 .word-mark-restart {
   border-bottom-style: dotted;
   border-bottom-color: #0969da;
+}
+
+.mistake-item-skipped .mistake-kind,
+.mistake-item-unclear .mistake-kind,
+.mistake-item-skipped .mistake-arabic,
+.mistake-item-unclear .mistake-arabic {
+  color: #b42318;
+}
+
+.mistake-heard .mistake-arabic {
+  color: inherit;
+}
+
+.mistake-where,
+.mistake-heard {
+  color: var(--muted, #57606a);
+  font-size: 0.9em;
 }
 
 .mistake-list {

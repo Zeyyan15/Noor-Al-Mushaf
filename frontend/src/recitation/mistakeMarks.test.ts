@@ -295,3 +295,18 @@ test("pause keeps marks; stop keeps them visible only as the ended session's rec
   assert.equal(summary?.highlight?.mode, "ended");
   assert.deepEqual(kinds(summary?.mistakes ?? []), ["skipped@1:5:2"]);
 });
+
+// -- D-060: raw letters heard, attached to marks as context ---------------------------------
+
+import { HEARD_CONTEXT, nextHeard } from "./mistakeMarks.ts";
+
+test("nextHeard keeps a rolling window of raw letters and ignores empty answers", () => {
+  const base = { heard_letters: null } as unknown as Parameters<typeof nextHeard>[1];
+  assert.equal(nextHeard("", { ...base, heard_letters: "qul huwa" }), "qul huwa");
+  assert.equal(nextHeard("qul huwa", { ...base, heard_letters: "" }), "qul huwa");
+  assert.equal(nextHeard("qul huwa", base), "qul huwa");
+  let h = "";
+  for (let i = 0; i < 40; i += 1) h = nextHeard(h, { ...base, heard_letters: "allah ahad" });
+  assert.ok(h.length <= HEARD_CONTEXT);
+  assert.ok(!h.startsWith(" "));
+});

@@ -34,6 +34,22 @@ export interface MistakeMark {
   /** Restart only: the last confirmed word before going back. */
   fromPosition: number | null;
   fromWordId: string | null;
+  /**
+   * D-060: raw letters the model heard just before this mark was reported (real recognition
+   * only). Context for the learner, not a confirmed reading of the word.
+   */
+  heard?: string;
+}
+
+/** How many recent raw letters are kept for context (about the last few words). */
+export const HEARD_CONTEXT = 60;
+
+/** Rolling raw-letter context after one answer (D-060). Spaces separate heard words. */
+export function nextHeard(current: string, update: TrackingUpdate): string {
+  const add = (update.heard_letters ?? "").trim();
+  if (!add) return current;
+  const joined = current ? `${current} ${add}` : add;
+  return joined.length > HEARD_CONTEXT ? joined.slice(joined.length - HEARD_CONTEXT).replace(/^\S*\s/, "") : joined;
 }
 
 /** Upper bound on kept marks; the oldest are dropped first. */
@@ -67,7 +83,7 @@ export function validDetail(detail: unknown, events: readonly string[]): Trackin
 }
 
 /** The marks one answer reports (no checks on ordering; see `nextMarks`). */
-export function marksFromUpdate(update: TrackingUpdate): MistakeMark[] {
+export function marksFromUpdate(update: TrackingUpdate, heard: string | null = null): MistakeMark[] {
   if (update.status !== "POSITION_AVAILABLE" || update.position === null) return [];
   const out: MistakeMark[] = [];
   for (const raw of update.event_details ?? []) {
@@ -81,6 +97,7 @@ export function marksFromUpdate(update: TrackingUpdate): MistakeMark[] {
         sequence: update.sequence_number,
         fromPosition: d.event === "RESTART" ? d.from_position : null,
         fromWordId: d.event === "RESTART" ? d.from_word_id : null,
+        ...(heard ? { heard } : {}),
       });
     });
   }
@@ -95,9 +112,10 @@ export function nextMarks(
   current: readonly MistakeMark[],
   confirmedSequence: number | null,
   update: TrackingUpdate,
+  heard: string | null = null,
 ): readonly MistakeMark[] {
   if (confirmedSequence !== null && update.sequence_number <= confirmedSequence) return current;
-  const added = marksFromUpdate(update);
+  const added = marksFromUpdate(update, heard);
   if (added.length === 0) return current;
   let kept = [...current];
   for (const mark of added) {

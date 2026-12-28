@@ -561,6 +561,12 @@ function parseMarkKey(key: string | null): Map<number, { wordId: string; kinds: 
 
 const LIST_LIMIT = 5;
 
+/** "Surah 112, Ayah 3, word 2" from a stable word ID. */
+export function whereLabel(wordId: string): string {
+  const [surah, ayah, word] = wordId.split(":");
+  return `Surah ${surah}, Ayah ${ayah}, word ${word}`;
+}
+
 /** F-05: the latest flagged words with their correct (canonical) text. */
 export function MistakeList({
   marks,
@@ -618,6 +624,16 @@ export function MistakeList({
                 {word?.text}
               </span>{" "}
               <span className="mistake-ref">{m.wordId}</span>
+              <span className="mistake-where"> · {whereLabel(m.wordId)}</span>
+              {m.heard && m.kind !== "restart" ? (
+                <span className="mistake-heard">
+                  {" "}
+                  · heard around here (raw model letters, not a confirmed reading):{" "}
+                  <span className="mistake-arabic" lang="ar" dir="rtl">
+                    {m.heard}
+                  </span>
+                </span>
+              ) : null}
               <details className="mistake-details">
                 <summary>Why?</summary>
                 <p>{MARK_EXPLANATION[m.kind]}</p>
