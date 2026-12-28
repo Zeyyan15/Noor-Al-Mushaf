@@ -1049,3 +1049,35 @@ Run `e0-tuning-20261227T093458Z` (`ml/acoustic/e0_tune.py`; a 3-clips-per-recite
 **Minor notes (no change proposed):** the `D-027` count can count one clip twice (clip end and whole clip); it is used only as a veto (any value above 0), so this does not change any outcome. FCR ties are broken by configuration ID, which is deterministic.
 
 **Test gaps:** `ml/tests/test_acoustic_e0_tune.py` (3 tests) covers the grid, the precomputed model and the result conversion. Set separation, the held-out exclusion and the veto counting run inline in `tune()` and `_evaluate()` and are not unit-tested; they were verified here by recomputation. **Proposed:** move the set split into a small function and test it (separation, held-out exclusion, per-reciter counts), together with the defect fix above. **Done 2026-12-27:** `split_sets()` and 5 new tests (selected case, no-selection case with the fallback kept separate, T3 above ε₃ preventing selection, disjoint and deterministic sets, held-out and identical clips refused); 8 tests in total.
+
+## Update 2026-12-28 (11): L3 tuning (`D-053`)
+
+**Run:** `e0-tuning-20261228T075351Z`, 9,355 s.
+- The `D-050` grid plus `pause_ms` 400 or 250, giving 48 configurations.
+- Same data, sets, held-out clips, veto and limits as update (10).
+- **Provisional:** ranked on the dataset reference. Never compared with 85% or `D-026`.
+
+**Selection:**
+- **No configuration meets ε = 5%** (lowest clip-end FCR 31.9%). The limits were not relaxed.
+- All 48 configurations have **0 `D-027` violations**.
+- Defaults stay active.
+- The lowest-FCR configuration (reported only, not selected) is `min_margin` 0.5, `jump_min_score` 2.0, otherwise default.
+
+**Effect of `pause_ms` 250 (set A), against 400 with otherwise identical settings:**
+- exact +0.7 points;
+- coverage +2.3 to 4.7 points;
+- clip-end FCR +1.4 to 2.8 points;
+- T3 FCR unchanged at `min_score` ≥ 1.5.
+
+It completes words a little sooner, which confirms more positions, both right and wrong.
+
+**Best exact accuracy within ε₃** is `min_score` 1.5, `min_margin` 0.5, `pause_ms` 250. On check set B, against the default:
+
+| Configuration | Exact | Coverage | FCR | T3 FCR |
+|---|---|---|---|---|
+| This configuration | 49.7% | 66.3% | 25.1% | 1.3% |
+| Default | 46.3% | 60.7% | 23.6% | 1.3% |
+
+Under `D-050` (400 ms), the same `min_score` 1.5 configuration gave 49.3% exact on set B. So L3 adds about 0.4 points on B: **a marginal gain.**
+
+**Conclusion:** `pause_ms` is not the main source of lag. It stays a candidate only, with no new defaults. Re-select on the headline after A-4.
