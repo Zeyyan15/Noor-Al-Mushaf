@@ -2,7 +2,11 @@
 
 Noor-Al-Mushaf shows a Quran passage and follows your recitation, highlighting the word you have reached. This manual describes the prototype as it is on 2026-12-26.
 
-> **Important: this build does not listen to your recitation yet.** No speech-recognition model is connected. When the screen says **TEST MODE**, the highlighting comes from a prepared script that plays back whatever you say, or say nothing. It shows how the application behaves; it is not checking what you recite. A real recogniser will replace it once its evaluation is complete.
+> **Speech recognition (since 2026-12-28, `D-055`).** When the backend is started normally, the application listens to your recitation with a real Arabic speech-recognition model (a research baseline). The Live Recitation page then shows **Real speech recognition · not validated**: it follows your recitation, but its accuracy has not been measured against the 85% target yet, so a highlight can be late or, rarely, wrong.
+>
+> **TEST MODE** is a development mode. When the screen says **TEST MODE**, the highlighting comes from a prepared script and is not checking what you recite.
+>
+> **Speed on a laptop.** The model runs once for every 2.5 s of new audio and needs about 2 s of computer time for it, so the highlight follows about 3–5 s behind you. If the computer cannot keep up (for example, because another heavy program is running), the application stops the session with **"The server is not keeping up with the audio"** rather than show stale positions.
 
 ## 1. Opening the application
 

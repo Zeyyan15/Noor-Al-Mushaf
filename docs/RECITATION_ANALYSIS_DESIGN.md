@@ -185,6 +185,19 @@ Options, each needing a decision:
 
 Both were approved on 2026-12-28 (`D-054`) and added as opt-in settings that are off by default, so earlier behaviour is unchanged. Tests are in `ml/tests/test_lag_candidates.py`. L3 is available as a disabled tuning candidate (`e0_tune --l3-approval`; tests in `ml/tests/test_acoustic_e0_tune.py`).
 
+**Tuning result (2026-12-28, `reports/e0/e0-tuning-20261228T110959Z`, 24 configurations, validation set A then check set B, 300 clips each, headline clips excluded).** No configuration meets ε 5% and ε₃ 2%, so none is selected and the defaults stay. `D-027` violations: 0 in all 24.
+
+| Set A | Exact | Coverage | FCR | T3 (wrong-passage) FCR |
+|---|---|---|---|---|
+| Default (L1 off, L2 off, 2.0 / 1.0) | 43.0% | 63.7% | 32.5% | 0.7% |
+| Best L1 only (L1 0.7, 1.5 / 0.5) | 46.0% | 69.0% | 33.3% | 1.0% |
+| Best L2 only (1.5 / 0.5) | 50.3% | 79.7% | 36.8% | **20.0%** |
+| L1 + L2 (best) | 51.7% | 82.0% | 37.0% | **36.3%** |
+
+On set B the best L1-only configuration gave 49.7% exact, 66.7% coverage, T3 1.7% (default: 46.3%, 60.7%, 1.3%).
+
+**Reading:** L2 raises coverage by confirming on weaker evidence, and it confirms many positions in the wrong passage (T3 20–36%, against a 2% limit). It is unsafe and must stay off. L1 alone gives a small gain (+3 points exact) within ε₃ but not ε. Both stay opt-in candidates. Re-select on the headline after A-4.
+
 ### 8.5 Live Tajweed hook
 
 See `docs/TAJWEED_ASSESSMENT.md` §7. It is off in the live app.
@@ -195,7 +208,7 @@ See `docs/TAJWEED_ASSESSMENT.md` §7. It is off in the live app.
 |---|---|---|
 | 1. Synthetic tests | The code follows its rules: confirmations, `D-027`, gates, wording | Python and frontend suites (see `PROJECT_STATE.md`) |
 | 2. Expert recordings, offline | Behaviour on correct expert recitation: false alarms, lag, measurement spread | E0 validation diagnostics; the `D-050`, `D-053` and `D-054` tuning runs; the Tajweed study; latency benchmarks |
-| 3. Live microphone | The app follows a live voice in the browser, with real latency | **Not done**: needs G10, then `FINAL_TESTING_GUIDE.md` LR-01 to LR-15 |
+| 3. Live microphone | The app follows a live voice in the browser, with real latency | **Partly done** (G10, `D-055`): validation recitation streamed at real-time pace through the API and through the real UI in headless Chrome (fake microphone). **Not yet done with a physical microphone or a live reciter** (`FINAL_TESTING_GUIDE.md` FT-17, LR-01 to LR-15) |
 | 4. Learner recitation | Tracking and mistake detection on non-expert reciters, including real mistakes | **Not done**: no consented learner audio |
 | 5. Qualified Tajweed assessment | Whether Tajweed feedback agrees with teachers | **Not done**: `D-007`; no reviewers |
 

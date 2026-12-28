@@ -483,8 +483,17 @@ export function TajweedPage({
 
 // -- live status card -----------------------------------------------------------------------
 
-export function LiveStatusCard({ recording, snapshot }: { recording: RecordingState; snapshot: RecitationSnapshot }) {
-  const testMode = snapshot.session?.provider.kind === "SCRIPTED";
+export function LiveStatusCard({
+  recording,
+  snapshot,
+  currentWord = null,
+}: {
+  recording: RecordingState;
+  snapshot: RecitationSnapshot;
+  /** The confirmed word's canonical text, read from the rendered reader (never generated). */
+  currentWord?: { wordId: string; text: string } | null;
+}) {
+  const kind = snapshot.session?.provider.kind ?? null;
   return (
     <div className={`live-status live-status-${recording.key}`} aria-live="polite">
       <div className="live-status-head">
@@ -492,9 +501,29 @@ export function LiveStatusCard({ recording, snapshot }: { recording: RecordingSt
           <span className={recording.micLive ? "pulse-dot is-live" : "pulse-dot"} aria-hidden="true" />
           {recording.label}
         </span>
-        {testMode ? <span className="tag tag-test">TEST MODE · scripted</span> : null}
+        {kind === "SCRIPTED" ? <span className="tag tag-test">TEST MODE · scripted</span> : null}
+        {kind === "TEMPORARY_BASELINE" ? (
+          <span className="tag tag-real" title="Real speech recognition (research baseline). Not validated: positions may be wrong.">
+            Real speech recognition · not validated
+          </span>
+        ) : null}
       </div>
       <p className="live-status-detail">{recording.detail}</p>
+      {snapshot.session ? (
+        <div className="current-word">
+          <span className="current-word-label">Last confirmed word</span>
+          {currentWord ? (
+            <>
+              <span className="current-word-arabic" lang="ar" dir="rtl">
+                {currentWord.text}
+              </span>
+              <span className="current-word-ref">{wordLabel(currentWord.wordId)}</span>
+            </>
+          ) : (
+            <span className="current-word-none">None yet. The highlight moves only when a word is confirmed.</span>
+          )}
+        </div>
+      ) : null}
       <ol className="state-steps" aria-label="Session stages">
         {(["ready", "connecting", "listening", "paused", "completed"] as const).map((k) => (
           <li key={k} className={stepClass(k, recording.key)}>

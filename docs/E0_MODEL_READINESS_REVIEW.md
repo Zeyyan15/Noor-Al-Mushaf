@@ -1081,3 +1081,28 @@ It completes words a little sooner, which confirms more positions, both right an
 Under `D-050` (400 ms), the same `min_score` 1.5 configuration gave 49.3% exact on set B. So L3 adds about 0.4 points on B: **a marginal gain.**
 
 **Conclusion:** `pause_ms` is not the main source of lag. It stays a candidate only, with no new defaults. Re-select on the headline after A-4.
+
+## Update 2026-12-28 (12): L1/L2 tuning (`D-054`) and live integration (`D-055`)
+
+**Tuning result (2026-12-28, `reports/e0/e0-tuning-20261228T110959Z`, 24 configurations, validation set A then check set B, 300 clips each, headline clips excluded).** No configuration meets ε 5% and ε₃ 2%, so none is selected and the defaults stay. `D-027` violations: 0 in all 24.
+
+| Set A | Exact | Coverage | FCR | T3 (wrong-passage) FCR |
+|---|---|---|---|---|
+| Default (L1 off, L2 off, 2.0 / 1.0) | 43.0% | 63.7% | 32.5% | 0.7% |
+| Best L1 only (L1 0.7, 1.5 / 0.5) | 46.0% | 69.0% | 33.3% | 1.0% |
+| Best L2 only (1.5 / 0.5) | 50.3% | 79.7% | 36.8% | **20.0%** |
+| L1 + L2 (best) | 51.7% | 82.0% | 37.0% | **36.3%** |
+
+On set B the best L1-only configuration gave 49.7% exact, 66.7% coverage, T3 1.7% (default: 46.3%, 60.7%, 1.3%).
+
+**Reading:** L2 raises coverage by confirming on weaker evidence, and it confirms many positions in the wrong passage (T3 20–36%, against a 2% limit). It is unsafe and must stay off. L1 alone gives a small gain (+3 points exact) within ε₃ but not ε. Both stay opt-in candidates. Re-select on the headline after A-4.
+
+**Live integration (G10, `D-055`).** C1 now runs in the live application with the default aligner and tracker settings. Live streaming settings: 2.0 s left context, one model run per 2.5 s of new audio. Measured on the 2-core laptop, validation recitation streamed at real-time pace in 0.5 s chunks (not a physical microphone):
+
+| Audio | Length | Words confirmed | Max / final behind | Round-trip p95 |
+|---|---|---|---|---|
+| 112 (Mushaf 27.0) | 17.7 s | 3 | 2.3 s / 1.8 s | 2.1 s |
+| 93 (Mushaf 4.0) | 70.1 s | 6 | 2.8 s / 1.7 s | 2.2 s |
+| 97 (Mushaf 12.0) | 43.6 s | 3 | 2.4 s / 0.6 s | 2.2 s |
+
+Every confirmed word was in order and matched the audio timing. Audio of Surah 112 against passage 113 gave no confirmations. In the real UI (headless Chrome, fake microphone fed Surah 112) the highlight moved 112:1:6 → 2:1 → 3:1 → 3:4 → 4:5, with no console errors. Confirmations are sparse, as the tuning results predict. This is not a headline result: the 85% target is not measured.

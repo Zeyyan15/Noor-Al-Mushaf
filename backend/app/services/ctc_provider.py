@@ -1,14 +1,12 @@
-"""Real CTC recognition provider: DISABLED CANDIDATE, gated on G10.
+"""Real CTC recognition provider (G10 approved 2026-12-28, D-055).
 
 Wraps an offline CTC acoustic model (``ml.acoustic.e0_runner.CtcAcousticModel``)
 behind the A1 ``RecognitionProvider`` contract so the live application could use
 it in place of the scripted TEST MODE provider.
 
-**It is not active.** G10 (live integration of a real model) depends on the E0
-report and a separate approval. Construction raises
-``ProviderActivationRefusedError`` unless an explicit approval reference for
-G10 is supplied, and the backend configuration supplies none. Nothing in this
-module downloads or loads model weights: the caller passes a loader.
+Construction still raises ``ProviderActivationRefusedError`` unless a G10
+approval reference is supplied; the registry supplies ``G10:D-055``. Nothing in
+this module downloads model weights: the caller passes a loader.
 
 Streaming design (sliding window, new frames only):
 
@@ -181,6 +179,15 @@ class CtcModelProvider:
             raise ProviderUnavailableError("the recognition model reported no frame shift")
         self._model = model
         self._load_error = None
+
+    def warm_up(self) -> None:
+        """Run the model once on one second of silence, so the first chunk is not slow."""
+        if self._model is None:
+            raise ProviderUnavailableError("the recognition model is not loaded")
+        try:
+            self._model.log_probs(np.zeros(SAMPLE_RATE_HZ, dtype=np.float32))
+        except Exception as exc:
+            raise ProviderUnavailableError("the recognition model failed its warm-up") from exc
 
     def health(self) -> ProviderHealth:
         if self._model is None:

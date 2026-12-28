@@ -119,6 +119,18 @@ export default function App() {
   );
   const recording = useMemo(() => recordingState(snapshot), [snapshot]);
   const testMode = snapshot.session?.provider.kind === "SCRIPTED";
+  const realAsr = snapshot.session?.provider.kind === "TEMPORARY_BASELINE";
+  // The confirmed word's canonical text, read from the reader's own rendering.
+  const confirmedWordId = tracking?.highlight?.wordId ?? null;
+  const [currentWord, setCurrentWord] = useState<{ wordId: string; text: string } | null>(null);
+  useEffect(() => {
+    if (confirmedWordId === null) {
+      setCurrentWord(null);
+      return;
+    }
+    const el = document.querySelector(`.passage [data-word-id="${confirmedWordId}"]`);
+    setCurrentWord(el ? { wordId: confirmedWordId, text: el.textContent ?? "" } : null);
+  }, [confirmedWordId]);
 
   // Sessions ended during this visit (memory only; never stored or sent).
   const [history, setHistory] = useState<SessionRecord[]>([]);
@@ -261,6 +273,7 @@ export default function App() {
         theme={theme}
         recording={recording}
         testMode={testMode}
+        realAsr={realAsr}
         onToggleCollapsed={() => setCollapsed((c) => !c)}
         onDrawer={setDrawerOpen}
         onTheme={chooseTheme}
@@ -321,7 +334,7 @@ export default function App() {
 
         <div className={`stage stage-${route}`}>
           <section className="live-console" hidden={route !== "live"} aria-label="Recitation controls">
-            <LiveStatusCard recording={recording} snapshot={snapshot} />
+            <LiveStatusCard recording={recording} snapshot={snapshot} currentWord={currentWord} />
             <RecitationPanel passageId={passageId} onSnapshot={setSnapshot} />
           </section>
           <section className="reader-slot" hidden={!readerVisible} aria-label="Quran text">

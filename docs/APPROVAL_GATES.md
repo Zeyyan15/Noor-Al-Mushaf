@@ -15,7 +15,7 @@ This is a single list compiled from `docs/DECISIONS.md`, `docs/PHASE2_MASTER_EXE
 
 | Gate | What it unlocks | Exact requirement | Status |
 |---|---|---|---|
-| **G10** | The real model in the live app | Wire posterior-output providers into the live session service and choose `PosteriorAligner` for them (`PHASE2_MASTER_EXECUTION_PLAN.md` §5). The E0 report should come first. On this laptop it also needs a speed decision (see the latency results in `RECITATION_ANALYSIS_DESIGN.md` §8.3) | **Not approved.** The registry refuses `ctc-baseline` |
+| **G10** | The real model in the live app | Wire posterior-output providers into the live session service and choose `PosteriorAligner` for them (`PHASE2_MASTER_EXECUTION_PLAN.md` §5). The E0 report should come first. On this laptop it also needs a speed decision (see the latency results in `RECITATION_ANALYSIS_DESIGN.md` §8.3) | **Approved 2026-12-28 (`D-055`).** `ctc-baseline` loads C1 locally and uses `PosteriorAligner`; L1/L2/L3 off; Tajweed not included |
 | **D-007** | Showing Tajweed results as findings | "No Tajweed/pronunciation claims without qualified validation … Feature remains gated." Validation plan in `TAJWEED_ASSESSMENT.md` §6 (qualified reviewers, consented learner audio). The switch is `TAJWEED_ASSESSMENT_APPROVAL="D-007:<id>"` | **Not approved.** No reviewers or learner data exist |
 | **A-4** | The manual headline (the only valid basis for 85%) and any change to defaults | ANN-1, ANN-2 and ADJ arranged (`D-051`) | **Waiting for people** |
 | **L1 / L2 defaults** | Turning L1 or L2 on by default | `D-054`: only if a configuration meets every `D-045` limit, re-selected on the headline | Implemented and off; awaiting A-4 |

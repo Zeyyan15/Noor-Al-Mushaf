@@ -302,11 +302,14 @@ def test_scripted_provider_config_is_refused_in_production() -> None:
         load_recitation_config(settings)
 
 
-def test_registry_fails_closed() -> None:
+def test_registry_fails_closed(tmp_path, monkeypatch) -> None:
     # A7: the scripted provider (development/test only) is registered. The real CTC
-    # provider is registered too, but its factory always refuses until G10.
+    # provider (G10, D-055) is registered too; without its model it refuses to start.
+    from backend.app.services import provider_registry
+
+    monkeypatch.setattr(provider_registry, "C1_WEIGHTS_DIR", tmp_path)
     assert set(PROVIDER_FACTORIES) == {"scripted", "ctc-baseline"}
-    with pytest.raises(ProviderConfigurationError, match="disabled until G10"):
+    with pytest.raises(ProviderConfigurationError, match="could not load its model"):
         PROVIDER_FACTORIES["ctc-baseline"](object())  # type: ignore[arg-type]
     assert build_provider(RecognitionSettings(timeout_ms=1)) is None
     configured = RecognitionSettings(

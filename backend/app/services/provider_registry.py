@@ -5,16 +5,23 @@ provider for development and automated tests only; A9 may register a temporary
 baseline once its licence is recorded and approved. Selection is explicit:
 with no provider configured the backend runs without one (API-02 answers 503).
 A configured ID that is not registered, whose kind does not match, or that its
-own factory refuses, is a **startup error**. There is no fallback provider.
+own factory refuses, is a **startup error**. There is no fallback provider. The
+real CTC provider (``ctc-baseline``) is active since G10 was approved (D-055).
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import os
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
+from backend.app.core.config import ROOT_DIR
 from backend.app.core.recognition_config import RecognitionSettings
-from backend.app.services.ctc_provider import ACTIVATION_GATE, CTC_PROVIDER_ID
+from backend.app.services.ctc_provider import (
+    CTC_PROVIDER_ID,
+    CtcModelProvider,
+    StreamingSettings,
+)
 from backend.app.services.quran_content import QuranContentService
 from backend.app.services.scripted_provider import (
     SCRIPTED_PROVIDER_ID,
@@ -22,8 +29,15 @@ from backend.app.services.scripted_provider import (
     WordIndex,
     load_script,
 )
+from ml.acoustic.ctc_vocab import build_vocabulary_mapping, jonatasgrosman_vocabulary
+from ml.acoustic.model_loader import JONATASGROSMAN_XLSR53_AR_SAFETENSORS as C1
+from ml.acoustic.model_loader import TransformersCtcLoader
 from ml.acoustic.posterior_aligner import PosteriorAligner
-from ml.tracking.contracts import PassageAligner, RecognitionProvider
+from ml.tracking.contracts import (
+    PassageAligner,
+    ProviderUnavailableError,
+    RecognitionProvider,
+)
 
 
 @dataclass(frozen=True)
@@ -49,30 +63,67 @@ class ProviderConfigurationError(RuntimeError):
     """The configured provider cannot be built."""
 
 
-def _ctc_baseline_disabled(context: ProviderContext) -> RecognitionProvider:
-    """The real CTC provider (``ctc_provider.CtcModelProvider``) is a disabled candidate.
+G10_APPROVAL_REF = "G10:D-055"
+"""G10 (live integration of the real CTC model) was approved by the project owner on
+2026-12-28 and recorded as D-055. Research inference only, under D-044."""
 
-    G10 (live integration of a real model) is pending: it depends on the E0
-    report and a separate approval. Until it is approved and recorded in
-    ``docs/DECISIONS.md``, this factory always refuses, so selecting the real
-    provider stops the backend at startup instead of running anything. It never
-    falls back to the scripted provider. Activating it means replacing this
-    factory with one that builds ``CtcModelProvider`` with the recorded G10
-    reference, the D-044 checkpoint loader and the chosen streaming settings.
+C1_WEIGHTS_DIR = ROOT_DIR / "weights" / "jonatasgrosman-xlsr53-ar" / C1.revision
+"""The verified local C1 checkpoint (G9). Loaded offline only; never downloaded here."""
+
+
+def ctc_streaming_settings(environ: Mapping[str, str] | None = None) -> StreamingSettings:
+    """Live sliding-window settings (D-055). Overridable for measurement, never silently.
+
+    Defaults: 2.0 s of left context and a model run per 2.5 s of new audio. Measured
+    live on the 2-core laptop (validation recitation, 0.5 s chunks, real-time pace):
+    1.0/1.5 s kept up but confirmed few words; 3.0/2.0 s confirmed most but fell
+    behind; 2.0/2.0 and 2.0/3.0 kept up. 2.0/2.5 leaves CPU headroom for the browser.
+    Inference time grows only slowly with window length, so context is cheap.
+    Neither value changes the aligner, tracker or their thresholds.
     """
-    raise ProviderConfigurationError(
-        f"The real recognition provider {CTC_PROVIDER_ID!r} is disabled until "
-        f"{ACTIVATION_GATE} is approved; the application did not start it and did not "
-        "substitute the scripted provider"
+    env = os.environ if environ is None else environ
+    return StreamingSettings(
+        left_context_s=float(env.get("CTC_LEFT_CONTEXT_S", "2.0")),
+        max_chunk_s=1.0,
+        min_step_s=float(env.get("CTC_MIN_STEP_S", "2.5")),
     )
+
+
+def _ctc_baseline(context: ProviderContext) -> RecognitionProvider:
+    """Build and load the real CTC provider (G10, D-055). Any failure stops startup.
+
+    Loads the D-044 checkpoint C1 from local disk through every register check
+    (safetensors only, SHA-256, vocabulary, output shape). No download, no
+    fallback to the scripted provider.
+    """
+    vocabulary = jonatasgrosman_vocabulary()
+    mapping = build_vocabulary_mapping(vocabulary)
+    provider = CtcModelProvider(
+        lambda: TransformersCtcLoader(vocabulary).load(C1, C1_WEIGHTS_DIR),
+        mapping,
+        ctc_streaming_settings(),
+        activation_approval=G10_APPROVAL_REF,
+        licence_ref=C1.licence_ref,
+        version=f"{C1.model_id}@{C1.revision[:8]}",
+    )
+    try:
+        provider.load()
+        provider.warm_up()
+    except ProviderUnavailableError as exc:
+        raise ProviderConfigurationError(
+            f"The real recognition provider {CTC_PROVIDER_ID!r} could not load its model "
+            f"({exc.__cause__.__class__.__name__ if exc.__cause__ else 'unknown'}); "
+            "the scripted provider was not substituted"
+        ) from exc
+    return provider
 
 
 PROVIDER_FACTORIES: dict[str, ProviderFactory] = {
     SCRIPTED_PROVIDER_ID: _scripted,
-    CTC_PROVIDER_ID: _ctc_baseline_disabled,
+    CTC_PROVIDER_ID: _ctc_baseline,
 }
 """Registered providers: the scripted provider (development and tests only) and the
-real CTC provider, which is registered but refuses until G10 is approved."""
+real CTC provider (G10 approved, D-055)."""
 
 
 def build_provider(
@@ -102,14 +153,10 @@ def build_provider(
 
 
 def select_aligner(provider: RecognitionProvider | None) -> PassageAligner | None:
-    """G10 CANDIDATE, NOT WIRED: the aligner for a provider's output.
+    """The aligner for a provider's output (wired under G10, D-055).
 
-    G10 is the approval to make the live session service choose its aligner by
-    provider output (``docs/PHASE2_MASTER_EXECUTION_PLAN.md`` §G10). Until it is
-    approved, ``build_recitation_service`` does not call this function, and the
-    live service always uses its default text-token aligner.
-
-    Returns the S3 posterior aligner for frame posteriors.
+    ``build_recitation_service`` calls this. Returns the S3 posterior aligner for
+    frame posteriors.
 
     ``None`` keeps the service default (the A4 text-token aligner), which is what
     the scripted provider uses. The posterior aligner uses its own defaults; any

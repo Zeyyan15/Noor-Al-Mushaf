@@ -37,7 +37,16 @@ The automated tests use synthetic fixtures. They show that the software behaves 
 
 ## 3. Start the application
 
-**Terminal 1 (backend, TEST MODE):**
+**Terminal 1 (backend, real speech recognition, the default since `D-055`):**
+
+```powershell
+cd "C:\Users\Cv\Desktop\BEST FYP\noor-al-mushaf"
+powershell -ExecutionPolicy Bypass -File .\scripts\start-backend.ps1
+```
+
+Wait for `Application startup complete.` (about 30–60 s while the model loads).
+
+**Or Terminal 1 (backend, TEST MODE, the scripted development fallback):**
 
 ```powershell
 cd "C:\Users\Cv\Desktop\BEST FYP\noor-al-mushaf"
@@ -79,7 +88,8 @@ Open **http://127.0.0.1:5173/** and press **Ctrl + Shift + R** once.
 | FT-14 | Restart the backend and press **Start a new session** | Recovers and works normally | | |
 | FT-15 📱 | Narrow the browser to 375 px wide (F12 → device toolbar) | Panels stack; buttons at least 44 px; no horizontal scrolling; Tajweed and summary readable | | |
 | FT-16 | Start the backend **without** `RECITATION_PROVIDER` | Start answers that no recognition provider is configured; the app does not pretend to listen | | |
-| FT-17 | Start the backend with `$env:RECITATION_PROVIDER = "ctc-baseline"` | The backend refuses to start: "disabled until G10 is approved … did not substitute the scripted provider" | | |
+| FT-17 🎤 | Start the backend with `scripts\start-backend.ps1` (real recognition); open Live Recitation, choose Surah 112, Start, recite it | The tag reads **Real speech recognition · not validated**; the highlight and **Last confirmed word** follow your recitation, a few seconds behind; unclear moments show **Uncertain** and keep the last word; Pause, Resume and Stop work | | |
+| FT-17b | Temporarily rename the `weights` folder, start with `scripts\start-backend.ps1`, then rename it back | The backend refuses to start: "could not load its model … the scripted provider was not substituted" | | |
 | FT-19 | Click each sidebar entry; then use the browser Back button | Each page opens and the address ends in `#/dashboard`, `#/reader`, `#/live`, `#/tajweed`, `#/progress` or `#/settings`; Back returns to the previous page | | |
 | FT-20 🎤 | Start a session on **Live Recitation**, then open **Dashboard** | The top bar shows **Listening**; the session keeps running; clicking the pill returns to Live Recitation | | |
 | FT-21 | Choose **Dark**, then **Light**, then **System** in the theme switcher; reload | The whole app changes theme, text stays readable, the choice survives the reload | | |
@@ -126,7 +136,8 @@ Open **http://127.0.0.1:5173/** and press **Ctrl + Shift + R** once.
 |---|---|
 | `http proxy error … ECONNREFUSED 127.0.0.1:8000` in the Vite terminal | The backend is not running: start terminal 1 first |
 | "No recognition provider is configured" | `RECITATION_PROVIDER` was not set in the backend terminal |
-| Backend stops with "disabled until G10" | Expected: the real provider is not approved (FT-17). Use `scripted` |
+| Backend stops with "could not load its model" | The checkpoint in `weights\jonatasgrosman-xlsr53-ar\` is missing or changed (FT-17b). Restore it, or start in TEST MODE (`-TestMode`) |
+| "The server is not keeping up with the audio" | The laptop is too busy: close other heavy programs, then start a new session |
 | Microphone never asks for permission | It was blocked earlier: reset it in the address-bar icon and reload |
 | Arabic shows boxes | A missing font on this machine; the text itself is unchanged (A3 font checks) |
 

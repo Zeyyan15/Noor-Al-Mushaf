@@ -378,6 +378,13 @@ Licensing stays INVESTIGATE — NOT APPROVED. Every audio step waits for permiss
 **In parallel:** documentation-only licensing work may continue. Nothing is downloaded, run or trained without the required permissions and explicit approval.
 
 ## Current phase
+**Real speech recognition is live (G10, `D-055`, 2026-12-28).**
+- The backend start script (`scripts/start-backend.ps1`) runs the real CTC model C1 by default; `-TestMode` runs the scripted provider, which is labelled TEST MODE.
+- Default aligner and tracker settings; L1, L2 and L3 off; `D-027` and `D-045` unchanged; live Tajweed off (`D-007`).
+- Streaming: 2.0 s context, one model run per 2.5 s of audio. Validation recitation streamed at real-time pace keeps up (at most 2.3–2.8 s behind) and confirms a few correct words per Surah (E0 readiness review, update 12).
+- Tested: API streaming and the real UI in headless Chrome with a fake microphone. **Not yet tested with a physical microphone or a live reciter.** The 85% target is not measured.
+- L1/L2 tuning finished: none selected; L2 is unsafe (wrong-passage FCR 20–36%); defaults kept (`D-054` outcome).
+
 **Project scope (`D-029`, 2026-12-17):**
 - The FYP is an **academic research prototype**.
 - Commercial deployment is outside the current FYP scope.

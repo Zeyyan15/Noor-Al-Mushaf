@@ -427,7 +427,7 @@ def test_registry_guard_refuses_production_even_if_settings_were_not_validated()
     )
     with pytest.raises(ScriptedProviderRefusedError):
         build_provider(settings, context=context)
-    # The only other registered entry is the real CTC provider, which refuses until G10
+    # The only other registered entry is the real CTC provider (G10, D-055)
     # (backend/tests/test_ctc_provider.py); no factory can substitute another provider.
     assert set(PROVIDER_FACTORIES) == {"scripted", "ctc-baseline"}
 

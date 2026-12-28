@@ -307,3 +307,17 @@ test("word inspector shows the canonical word, its ID and marks as possible, not
   assert.ok(html.includes("Not heard"));
   assert.ok(html.includes("Possible, not confirmed"));
 });
+
+test("live status card labels real recognition as not validated and shows the confirmed word", () => {
+  const real = snap({ phase: "recording", session: session("CTC_BASELINE") });
+  const realKind = { ...real, session: { ...real.session!, provider: { ...real.session!.provider, kind: "TEMPORARY_BASELINE" } } } as RecitationSnapshot;
+  const html = renderToStaticMarkup(
+    <LiveStatusCard recording={recordingState(realKind)} snapshot={realKind} currentWord={{ wordId: "112:2:2", text: "WORD" }} />,
+  );
+  assert.ok(html.includes("Real speech recognition · not validated"));
+  assert.ok(!html.includes("TEST MODE"));
+  assert.ok(html.includes("WORD"));
+  assert.ok(html.includes("Surah 112, Ayah 2, word 2"));
+  const none = renderToStaticMarkup(<LiveStatusCard recording={recordingState(realKind)} snapshot={realKind} />);
+  assert.ok(none.includes("None yet. The highlight moves only when a word is confirmed."));
+});

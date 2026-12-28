@@ -1,4 +1,4 @@
-"""Tests for the real CTC provider candidate (disabled until G10).
+"""Tests for the real CTC provider (G10 approved, D-055).
 
 A fake model stands in for the network: nothing here loads weights or audio.
 These tests check software behaviour only, never recognition quality.
@@ -16,6 +16,7 @@ from backend.app.api.v1.recitation import build_recitation_service
 from backend.app.core.config import get_settings
 from backend.app.core.recitation_config import PROVIDER_ENV, load_recitation_config
 from backend.app.core.recognition_config import RecognitionSettings
+from backend.app.services import provider_registry as registry
 from backend.app.services.ctc_provider import (
     CTC_PROVIDER_ID,
     CtcModelProvider,
@@ -105,26 +106,81 @@ def test_activation_reference_form() -> None:
     assert check_activation(" G10:D-999 ") == "G10:D-999"
 
 
-def test_registry_refuses_the_real_provider_and_never_falls_back() -> None:
-    settings = RecognitionSettings(
-        provider_id=CTC_PROVIDER_ID, provider_kind=ProviderKind.TEMPORARY_BASELINE, timeout_ms=2000
-    )
-    context = ProviderContext(
+@pytest.fixture
+def no_weights(tmp_path, monkeypatch: pytest.MonkeyPatch):
+    """Point the registry at an empty folder: the real checkpoint is never loaded in tests."""
+    monkeypatch.setattr(registry, "C1_WEIGHTS_DIR", tmp_path)
+    return tmp_path
+
+
+def _ctc_context() -> ProviderContext:
+    return ProviderContext(
         app_environment="development",
         content=get_quran_content_service(),
         scripted_script="fatiha_in_order",
     )
-    with pytest.raises(ProviderConfigurationError, match="disabled until G10"):
-        build_provider(settings, context=context)
+
+
+CTC_SETTINGS = RecognitionSettings(
+    provider_id=CTC_PROVIDER_ID, provider_kind=ProviderKind.TEMPORARY_BASELINE, timeout_ms=2000
+)
+
+
+def test_registry_stops_startup_when_the_model_cannot_load_and_never_falls_back(no_weights) -> None:
+    with pytest.raises(ProviderConfigurationError, match="could not load its model") as caught:
+        build_provider(CTC_SETTINGS, context=_ctc_context())
+    assert "scripted provider was not substituted" in str(caught.value)
+
+
+class _StandInLoader:
+    """Replaces TransformersCtcLoader: returns the fake model, loads no weights."""
+
+    def __init__(self, vocabulary) -> None:
+        assert vocabulary.vocabulary_id == VOCAB.vocabulary_id
+
+    def load(self, source, local_dir):
+        assert source.approval_ref == "D-044"  # the approved C1 register entry
+        return FakeModel()
+
+
+def test_registry_builds_the_real_provider_under_g10(no_weights, monkeypatch) -> None:
+    monkeypatch.setattr(registry, "TransformersCtcLoader", _StandInLoader)
+    provider = build_provider(CTC_SETTINGS, context=_ctc_context())
+    assert isinstance(provider, CtcModelProvider)
+    assert provider.activation_approval == "G10:D-055"
+    assert provider.health().ready
+    assert provider.info.kind is ProviderKind.TEMPORARY_BASELINE
+    assert provider.info.capabilities.emits_frame_posteriors
+    assert provider.settings == StreamingSettings(
+        left_context_s=2.0, max_chunk_s=1.0, min_step_s=2.5
+    )
+
+
+def test_streaming_settings_can_be_overridden_for_measurement() -> None:
+    s = registry.ctc_streaming_settings({"CTC_LEFT_CONTEXT_S": "2", "CTC_MIN_STEP_S": "1"})
+    assert (s.left_context_s, s.min_step_s, s.max_chunk_s) == (2.0, 1.0, 1.0)
+    with pytest.raises(ValueError):
+        registry.ctc_streaming_settings({"CTC_MIN_STEP_S": "-1"})
 
 
 @pytest.mark.parametrize("environment", ["development", "production"])
-def test_selecting_the_real_provider_stops_startup(environment: str) -> None:
+def test_service_uses_the_posterior_aligner_and_a_longer_timeout(
+    environment, no_weights, monkeypatch
+) -> None:
+    monkeypatch.setattr(registry, "TransformersCtcLoader", _StandInLoader)
     settings = {**get_settings(), "app": {**get_settings()["app"], "environment": environment}}
-    config = load_recitation_config(settings, environ={PROVIDER_ENV: "ctc-baseline"})
-    assert config.recognition.provider_kind is ProviderKind.TEMPORARY_BASELINE
-    with pytest.raises(ProviderConfigurationError, match="did not substitute"):
-        build_recitation_service(settings, environ={PROVIDER_ENV: "ctc-baseline"})
+    service = build_recitation_service(settings, environ={PROVIDER_ENV: "ctc-baseline"})
+    try:
+        assert isinstance(service.aligner, PosteriorAligner)
+        assert service.timeout_s == 8.0
+        assert service.tajweed_settings is None  # G10 is not Tajweed approval (D-007)
+    finally:
+        service.shutdown()
+
+
+def test_selecting_the_real_provider_without_its_model_stops_startup(no_weights) -> None:
+    with pytest.raises(ProviderConfigurationError, match="was not substituted"):
+        build_recitation_service(get_settings(), environ={PROVIDER_ENV: "ctc-baseline"})
 
 
 def test_default_configuration_still_selects_no_provider() -> None:

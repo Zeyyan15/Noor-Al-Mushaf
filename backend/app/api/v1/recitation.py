@@ -34,12 +34,16 @@ from backend.app.api.v1.schemas import (
 )
 from backend.app.core.config import get_settings
 from backend.app.core.recitation_config import load_recitation_config
-from backend.app.services.provider_registry import ProviderContext, build_provider
+from backend.app.services.provider_registry import (
+    ProviderContext,
+    build_provider,
+    select_aligner,
+)
 from backend.app.services.quran_content import get_quran_content_service
 from backend.app.services.recitation_sessions import RecitationService
 from ml.analysis.tajweed import RULE_NAMES
 from ml.analysis.tajweed_live import check_tajweed_activation, mvp_live_settings
-from ml.tracking.contracts import AUDIO_CONTENT_TYPE
+from ml.tracking.contracts import AUDIO_CONTENT_TYPE, ProviderKind
 
 router = APIRouter(prefix=f"{API_PREFIX}/recitation/sessions", tags=["recitation"])
 logger = logging.getLogger(__name__)
@@ -90,11 +94,17 @@ def build_recitation_service(
         # D-007: off unless a validation approval is recorded; refuses a malformed value.
         check_tajweed_activation(approval)
         tajweed = mvp_live_settings()
+    timeout_ms = config.recognition.timeout_ms
+    if provider is not None and provider.info.kind is ProviderKind.TEMPORARY_BASELINE:
+        # D-055: a CPU model run over a 2.5 s window can take over 2 s on the 2-core
+        # laptop; a longer limit avoids failing a session that is merely slow.
+        timeout_ms = int(env.get("CTC_TIMEOUT_MS", "8000"))
     return RecitationService(
         provider=provider,
         limits=config.limits,
-        timeout_ms=config.recognition.timeout_ms,
+        timeout_ms=timeout_ms,
         content=content,
+        aligner=select_aligner(provider),  # G10 (D-055): S3 posterior aligner for CTC
         tajweed=tajweed,
     )
 

@@ -1,0 +1,30 @@
+# Start the Noor-Al-Mushaf backend.
+#
+#   .\scripts\start-backend.ps1            # REAL speech recognition (default; G10, D-055)
+#   .\scripts\start-backend.ps1 -TestMode  # scripted TEST MODE (development fallback, labelled)
+#
+# Real recognition loads the local checkpoint weights\jonatasgrosman-xlsr53-ar\<revision>
+# (about 1.2 GB, no download). Startup takes about 30-60 s; wait for
+# "Application startup complete." If the model cannot load, the backend refuses to start
+# and never falls back to TEST MODE.
+
+param(
+    [switch]$TestMode,
+    [string]$Script = "fatiha_in_order",
+    [int]$Port = 8000
+)
+
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+
+if ($TestMode) {
+    $env:RECITATION_PROVIDER = "scripted"
+    $env:RECITATION_SCRIPT = $Script
+    Write-Host "Starting backend in TEST MODE (scripted, not speech recognition) on port $Port"
+} else {
+    $env:RECITATION_PROVIDER = "ctc-baseline"
+    Remove-Item Env:RECITATION_SCRIPT -ErrorAction SilentlyContinue
+    Write-Host "Starting backend with REAL speech recognition on port $Port (loading the model...)"
+}
+
+& "$root\.venv\Scripts\python.exe" -m uvicorn backend.app.main:app --host 127.0.0.1 --port $Port

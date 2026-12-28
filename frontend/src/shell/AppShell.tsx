@@ -102,6 +102,8 @@ export interface AppShellProps {
   theme: ThemeChoice;
   recording: RecordingState;
   testMode: boolean;
+  /** The session uses the real CTC model (G10, D-055). */
+  realAsr?: boolean;
   onToggleCollapsed: () => void;
   onDrawer: (open: boolean) => void;
   onTheme: (t: ThemeChoice) => void;
@@ -131,7 +133,7 @@ function NavList({ route, onNavigate }: { route: Route; onNavigate: (r: Route) =
 }
 
 export function AppShell(props: AppShellProps) {
-  const { route, collapsed, drawerOpen, theme, recording, testMode, children } = props;
+  const { route, collapsed, drawerOpen, theme, recording, testMode, realAsr = false, children } = props;
   const drawerRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!drawerOpen) return;
@@ -161,6 +163,9 @@ export function AppShell(props: AppShellProps) {
         </nav>
         <div className="sidebar-foot">
           {testMode ? <p className="sidebar-note">TEST MODE server: recognition is scripted.</p> : null}
+          {realAsr ? (
+            <p className="sidebar-note sidebar-note-real">Real speech recognition (research baseline, not validated).</p>
+          ) : null}
           <button
             type="button"
             className="collapse-btn"

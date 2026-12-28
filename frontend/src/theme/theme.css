@@ -1693,3 +1693,48 @@ body {
     display: none;
   }
 }
+
+/* Real speech recognition (G10, D-055): labelled, never presented as validated. */
+.tag-real {
+  border-color: var(--emerald-700);
+  color: var(--emerald-700);
+  background: var(--emerald-50);
+}
+.sidebar-note-real {
+  border-color: rgba(111, 207, 173, 0.6);
+  color: #dcece4;
+}
+.current-word {
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  margin: 0 0 0.8rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  text-align: center;
+}
+.current-word-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.current-word-arabic {
+  font-family: var(--quran-font);
+  font-size: 2.1rem;
+  line-height: 1.8;
+  color: var(--ink);
+}
+.current-word-ref {
+  font-size: 0.8rem;
+  color: var(--emerald-700);
+}
+.current-word-none {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.live-status-head {
+  flex-wrap: wrap;
+}
