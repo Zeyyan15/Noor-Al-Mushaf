@@ -82,6 +82,36 @@ Open **http://127.0.0.1:5173/** and press **Ctrl + Shift + R** once.
 | FT-17 | Start the backend with `$env:RECITATION_PROVIDER = "ctc-baseline"` | The backend refuses to start: "disabled until G10 is approved … did not substitute the scripted provider" | | |
 | FT-18 | (Saving, needs Docker) Turn saving on, stop after a few words, reload | The saved position is offered; deleting removes it (A11 checks in `docs/A12_MANUAL_VERIFICATION.md`) | | |
 
+## 4b. Live recitation scenarios (LR-01 to LR-15)
+
+**Read this first.** In TEST MODE the highlight follows a fixed script, whatever you say, so TEST MODE can only check the interface: buttons, microphone handling, how marks and states are shown. Checking whether the app follows *your voice* needs the real provider, which stays off until **G10** is approved, and Tajweed results also need **D-007**.
+
+- **Mode** column: **T** = can be checked in TEST MODE (interface only); **R** = needs the real provider (G10).
+- **Evidence for every run:** date, browser, microphone, passage, mode, a screen recording (or screenshots before and after), and the session summary.
+- Never record or keep someone else's voice without their consent (S7).
+
+| ID | Mode | Scenario | Expected behaviour | What to observe | Failure if | Extra evidence |
+|---|---|---|---|---|---|---|
+| LR-01 | R | Recite a short passage (Surah 112) | The highlight moves word by word, behind your voice | Delay between saying a word and its highlight | The highlight jumps elsewhere, runs ahead of you, or never moves | Stopwatch delay for 3 words |
+| LR-02 | R | Start from the first word | The first word or the second is highlighted (L2 can confirm the first word only if enabled) | When the first highlight appears | The first highlight lands outside the passage start | Time to first highlight |
+| LR-03 | R | Recite continuously without pauses | The highlight keeps up or lags steadily; it never gets further behind over time | Whether the lag grows during a long passage | The lag keeps growing (backlog) | Lag at the start and after 1 minute |
+| LR-04 | R | Pause 2–3 s between words | The highlight stays on the last confirmed word; status *waiting* | Nothing moves during silence | The highlight moves during silence | Screenshot during a pause |
+| LR-05 | R | Repeat one word twice | The highlight does not jump ahead; it may show *uncertain* briefly | Position after the repeat | The highlight skips forward or lands on a different identical word | Position before and after |
+| LR-06 | R | Skip one word | A *Not heard* mark may appear on the skipped word, or *uncertain*; the highlight continues after it | The marks list | The highlight jumps far ahead, or a wrong word is marked | Mark shown, with its word ID |
+| LR-07 | R | Say a different word in place of one | *Uncertain* or an *Unclear match* mark; never confirmed as correct | Status and marks | The substituted word is shown as a confirmed position with no mark, and tracking moves on as if read correctly | Mark shown |
+| LR-08 | R | Restart the current Ayah | The highlight may move back to the Ayah start; a *Went back* mark may appear | Position after the restart | The highlight stays stuck or jumps forward | Mark shown |
+| LR-09 | R | Recite very slowly | Words are confirmed later but in order | Order of highlights | Words are skipped or confirmed out of order | Delay per word |
+| LR-10 | R | Recite quickly | The highlight lags more but catches up at pauses | Lag at the next pause | Positions are lost or wrong; the backend falls behind permanently | Lag at the next pause |
+| LR-11 | **T** + R | Unplug or block the microphone mid-session | "The microphone stopped" message; the highlight is kept; nothing crashes | The message and recovery after reconnecting | A crash, a silent failure, or a stale session | Screenshot of the message |
+| LR-12 | R | Background noise (TV or fan) while reciting | More *uncertain* results; never a confirmed wrong passage | Uncertain count in the summary | A wrong passage or a far-off word is confirmed | Summary counts |
+| LR-13 | R | Low-volume recitation | *Waiting* or *uncertain*; no false positions | Status | Positions confirmed while the words are not clearly heard | Summary counts |
+| LR-14 | R + D-007 | Surah 110: recite جَآءَ (`110:1:6`, madd muttasil) held for 4 counts, then again at natural length | Held: "No issue detected within this check". Natural length: "Possible issue" for that word | The Tajweed panel, the word and the evidence text | A possible issue on a clearly held madd, a count claim for a long madd, or any result without D-007 | Panel screenshot with word IDs |
+| LR-15 | **T** + R | Surah 110: ghunnah in ٱلنَّاسَ (`110:2:2`) and qalqalah in يَدْخُلُونَ (`110:2:3`) | Listed as **Not assessed**, never as an issue | Not-assessed details | Any qalqalah or ghunnah result marked as an issue | Panel screenshot |
+
+**Test-mode checks of the same interface states:** use `RECITATION_SCRIPT = "fatiha_mistake_marks"` to see *Not heard*, *Went back* and *Unclear match* marks drawn correctly (FT-08). The Tajweed panel must say it is not assessed in TEST MODE (FT-06).
+
+**How to run the R tests later:** only after G10 is approved and the provider is enabled. The commands will be added to this guide then. Do not edit the code to bypass the registry refusal.
+
 ## 5. Troubleshooting
 
 | Symptom | Cause and fix |

@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { PassageId, TrackingStatus } from "../api/contracts.ts";
+import type { PassageId, TrackingStatus, UncertaintyReason } from "../api/contracts.ts";
 import type { HttpFetch } from "../api/recitationClient.ts";
 import { createBrowserAudioEnvironment } from "../audio/browserAudio.ts";
 import type { AudioEnvironment } from "../audio/micCapture.ts";
@@ -47,6 +47,23 @@ export const STATUS_EXPLANATIONS: Record<TrackingStatus, string> = {
   INVALID_AUDIO: "The last audio chunk could not be used: the last confirmed word is kept.",
   PROCESSING_ERROR: "The server could not process the last chunk: the last confirmed word is kept.",
 };
+
+/** Why a chunk was UNCERTAIN, in the learner's terms (the reason the server reported). */
+export const UNCERTAINTY_EXPLANATIONS: Record<UncertaintyReason, string> = {
+  NO_CANDIDATE: "Reason: what was heard did not match a place in this passage.",
+  LOW_CONFIDENCE: "Reason: not enough clear words heard yet to be sure.",
+  LOW_MARGIN: "Reason: two places in the passage fit about equally well.",
+  IDENTICAL_AYAH_UNRESOLVED:
+    "Reason: this Ayah appears more than once in the passage; waiting for the next words to tell which one.",
+};
+
+export function uncertaintyExplanation(
+  status: TrackingStatus | null,
+  reason: UncertaintyReason | null | undefined,
+): string | null {
+  if (status !== "UNCERTAIN" || !reason) return null;
+  return UNCERTAINTY_EXPLANATIONS[reason] ?? null;
+}
 
 export interface RecitationButtons {
   start: boolean;
@@ -213,6 +230,11 @@ export function RecitationView({ snapshot, passageId, onStart, onPause, onResume
               : "No word position confirmed yet."}
           </p>
           {latestStatus ? <p className="recitation-status-explanation">{STATUS_EXPLANATIONS[latestStatus]}</p> : null}
+          {uncertaintyExplanation(latestStatus, lastUpdate?.uncertainty_reason) ? (
+            <p className="recitation-status-explanation">
+              {uncertaintyExplanation(latestStatus, lastUpdate?.uncertainty_reason)}
+            </p>
+          ) : null}
         </div>
       ) : null}
       {lastUpdate ? (

@@ -6,7 +6,14 @@ import { MicError } from "../audio/micErrors.ts";
 import { FakeEnvironment } from "../test-support/fakeAudio.ts";
 import { FakeRecitationServer } from "../test-support/fakeRecitationServer.ts";
 import { initialSnapshot, SERVER_BUSY_MESSAGE, type RecitationSnapshot } from "./recitationController.ts";
-import RecitationPanel, { recitationButtons, RecitationView, STATUS_EXPLANATIONS } from "./RecitationPanel.tsx";
+import { UNCERTAINTY_REASONS } from "../api/contracts.ts";
+import RecitationPanel, {
+  recitationButtons,
+  RecitationView,
+  STATUS_EXPLANATIONS,
+  UNCERTAINTY_EXPLANATIONS,
+  uncertaintyExplanation,
+} from "./RecitationPanel.tsx";
 
 const noop = () => {};
 
@@ -167,4 +174,16 @@ test("A7: every status has an explanation and only POSITION_AVAILABLE claims a n
     else assert.match(text, /kept|Waiting/);
   }
   assert.equal(Object.keys(STATUS_EXPLANATIONS).length, 7);
+});
+
+
+test("every uncertainty reason has a learner explanation, shown only for UNCERTAIN", () => {
+  for (const reason of UNCERTAINTY_REASONS) {
+    assert.ok(UNCERTAINTY_EXPLANATIONS[reason].startsWith("Reason:"));
+    assert.equal(uncertaintyExplanation("UNCERTAIN", reason), UNCERTAINTY_EXPLANATIONS[reason]);
+    assert.equal(uncertaintyExplanation("WAITING", reason), null);
+    assert.equal(uncertaintyExplanation("POSITION_AVAILABLE", reason), null);
+  }
+  assert.equal(uncertaintyExplanation("UNCERTAIN", null), null);
+  assert.match(UNCERTAINTY_EXPLANATIONS.IDENTICAL_AYAH_UNRESOLVED, /appears more than once/);
 });

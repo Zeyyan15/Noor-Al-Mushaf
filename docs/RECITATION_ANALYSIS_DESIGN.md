@@ -188,3 +188,30 @@ Both were approved on 2026-12-28 (`D-054`) and added as opt-in settings that are
 ### 8.5 Live Tajweed hook
 
 See `docs/TAJWEED_ASSESSMENT.md` §7. It is off in the live app.
+
+## 9. Evidence levels and learner validation (2026-12-28)
+
+| Level | What it shows | What exists now |
+|---|---|---|
+| 1. Synthetic tests | The code follows its rules: confirmations, `D-027`, gates, wording | Python and frontend suites (see `PROJECT_STATE.md`) |
+| 2. Expert recordings, offline | Behaviour on correct expert recitation: false alarms, lag, measurement spread | E0 validation diagnostics; the `D-050`, `D-053` and `D-054` tuning runs; the Tajweed study; latency benchmarks |
+| 3. Live microphone | The app follows a live voice in the browser, with real latency | **Not done**: needs G10, then `FINAL_TESTING_GUIDE.md` LR-01 to LR-15 |
+| 4. Learner recitation | Tracking and mistake detection on non-expert reciters, including real mistakes | **Not done**: no consented learner audio |
+| 5. Qualified Tajweed assessment | Whether Tajweed feedback agrees with teachers | **Not done**: `D-007`; no reviewers |
+
+Not claimed:
+- the 85% target: needs the A-4 headline under S6, and later the test set (G19);
+- detection of all Tajweed mistakes: only the MVP length checks exist (`TAJWEED_ASSESSMENT.md` §5.5);
+- live real-time performance: nothing has been measured live.
+
+**Proposed learner validation:**
+1. Recruit about 10 to 20 consenting learners of mixed level, with consent and storage under S7 / `D-042`.
+2. Each records 3 short Surahs (for example 110, 112 and 114) twice: once as normally read, and once with 3 to 5 scripted deviations (skip, repeat, substitution, restart, a shortened madd).
+3. ANN-1, ANN-2 and ADJ label word timing and the deviations, using the A-4 protocol and an added deviation field. A qualified teacher labels the madd sites.
+4. Measure:
+   - chunk-level position accuracy and coverage (S6);
+   - false confirmations;
+   - per-deviation detection rate and false-alarm rate;
+   - Tajweed false alarms and detection per rule;
+   - each with confidence intervals.
+5. Fix thresholds on half of the speakers and report on the other half. Never tune on the reporting half.
