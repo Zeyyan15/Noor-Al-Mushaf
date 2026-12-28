@@ -20,7 +20,8 @@ Decision order for one update:
    shown first and corrected later.
 3. Confidence ``min_score`` (τ) and margin ``min_margin`` (μ) to the best
    candidate with a different end; stricter values for skips and for large
-   jumps from the last valid position.
+   jumps from the last valid position. L2 (``D-054``, off unless
+   ``normalised_min_mean`` is set) may replace τ for ordinary candidates only.
 4. A word that matched poorly (substitution) is passed only when at least
    ``resync_words`` matched words follow it (design §4.4 step 5).
 5. Otherwise the best end position is confirmed: ``POSITION_AVAILABLE``.
@@ -81,6 +82,14 @@ class TrackerConfig:
     resync_words: int = 2
     off_passage_ratio: float = 0.75
     off_passage_updates: int = 2
+    # L2 (D-054), off by default: evidence-normalised confirmation. When
+    # ``normalised_min_mean`` is set, an ordinary candidate (no skip, no large jump,
+    # no identical-Ayah copy) below ``min_score`` may still be confirmed when its
+    # score is at least ``normalised_min_score`` and its mean credit per covered
+    # word (score / covered words) is at least ``normalised_min_mean``. Margins,
+    # skip, jump and D-027 thresholds are unchanged.
+    normalised_min_mean: float | None = None
+    normalised_min_score: float = 0.0
 
     def __post_init__(self) -> None:
         for name in ("min_score", "min_margin", "skip_min_score", "jump_min_score"):
@@ -97,6 +106,11 @@ class TrackerConfig:
                 raise ContractViolation(f"{name} must be >= 1")
         if not 0.0 < self.off_passage_ratio <= 1.0:
             raise ContractViolation("off_passage_ratio must be in (0, 1]")
+        if self.normalised_min_mean is not None:
+            if not 0.0 < self.normalised_min_mean <= 1.0:
+                raise ContractViolation("normalised_min_mean must be in (0, 1]")
+            if not 0.0 < self.normalised_min_score <= self.min_score:
+                raise ContractViolation("normalised_min_score must be in (0, min_score]")
 
 
 class PassageWordTracker:
@@ -241,7 +255,9 @@ class PassageTrackingSession:
             cfg.jump_min_score if jump else cfg.min_score,
         )
         needed_margin = cfg.skip_min_margin if skipping else cfg.min_margin
-        if best.score < needed_score:
+        if best.score < needed_score and not (
+            needed_score == cfg.min_score and not repeat_copies and self._normalised_ok(best)
+        ):
             return self._not_confirmed(h, UncertaintyReason.LOW_CONFIDENCE, best)
         if h.margin_to_runner_up is not None and h.margin_to_runner_up < needed_margin:
             return self._not_confirmed(h, UncertaintyReason.LOW_MARGIN, best)
@@ -253,6 +269,13 @@ class PassageTrackingSession:
                 return self._not_confirmed(h, UncertaintyReason.LOW_CONFIDENCE, best)
 
         return self._confirm(h, best, repeat_copies, low_match)
+
+    def _normalised_ok(self, candidate: AlignmentCandidate) -> bool:
+        """L2 (D-054): mean credit per covered word is high enough (off if unset)."""
+        cfg = self.config
+        if cfg.normalised_min_mean is None or candidate.score < cfg.normalised_min_score:
+            return False
+        return candidate.score / len(candidate.covered_positions) >= cfg.normalised_min_mean
 
     def _covered_copies(self, candidate: AlignmentCandidate) -> set[tuple[int, int]]:
         found = {self.repeats.copy_at(p) for p in candidate.covered_positions}

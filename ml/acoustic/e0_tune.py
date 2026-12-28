@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
+import math
 import random
 import sys
 import time
@@ -94,6 +95,41 @@ def check_l3(approval: str | None) -> str:
             f"pass --l3-approval '{L3_GATE}:<decision id>'"
         )
     return approval.strip()
+
+
+LAG_GATE = "D-054"
+LAG_GRID_TRACKER = {"min_score": (2.0, 1.5), "min_margin": (1.0, 0.5)}
+LAG_L1_LOGPROB = (None, math.log(0.9), math.log(0.7))
+LAG_L2 = (None, (0.8, 0.8))
+"""L1/L2 grid (``D-054``), fixed before any run: tracker ``min_score`` and ``min_margin``
+as above (``jump_min_score`` 3.0, ``word_match_credit`` 0.5, ``pause_ms`` 400 default);
+L1 last-letter probability off, 0.9 or 0.7; L2 off or mean credit 0.8 with score floor 0.8."""
+
+
+def check_lag(approval: str | None) -> str:
+    if not approval or approval.strip() != LAG_GATE:
+        raise CandidateRefusedError(f"the L1/L2 grid needs --lag-approval {LAG_GATE}")
+    return approval.strip()
+
+
+def lag_grid() -> list[tuple[str, dict, dict]]:
+    """The 24-configuration L1/L2 grid; the defaults are included."""
+    out = []
+    for min_score, min_margin, l1, l2 in itertools.product(
+        *LAG_GRID_TRACKER.values(), LAG_L1_LOGPROB, LAG_L2
+    ):
+        tracker: dict = {"min_score": min_score, "min_margin": min_margin}
+        aligner: dict = {}
+        if l1 is not None:
+            aligner["provisional_complete_logprob"] = l1
+        if l2 is not None:
+            tracker["normalised_min_mean"], tracker["normalised_min_score"] = l2
+        TrackerConfig(**tracker)
+        PosteriorAlignerConfig(**aligner)
+        l1_id = "off" if l1 is None else f"{math.exp(l1):.1f}"
+        l2_id = "off" if l2 is None else f"{l2[0]:g}"
+        out.append((f"t{min_score:g}-{min_margin:g}-L1{l1_id}-L2{l2_id}", tracker, aligner))
+    return out
 
 
 def grid(*, l3_approval: str | None = None) -> list[tuple[str, dict, dict]]:
@@ -347,7 +383,12 @@ def _headline_uids() -> frozenset[str]:
     return frozenset(c["segment_uid"] for c in data["clips"])
 
 
-def tune(per_reciter: int, workers: int, l3_approval: str | None = None) -> Path:
+def tune(
+    per_reciter: int,
+    workers: int,
+    l3_approval: str | None = None,
+    lag_approval: str | None = None,
+) -> Path:
     started = time.perf_counter()
     setup = ex._setup(RunPurpose.VALIDATION_DIAGNOSTIC, "validation")
     held_out = _headline_uids()
@@ -396,7 +437,11 @@ def tune(per_reciter: int, workers: int, l3_approval: str | None = None) -> Path
         raise SystemExit("non-finite model outputs")
     print(f"model outputs for {len(needed)} clips in {model_s:.0f} s", flush=True)
 
-    configs = grid(l3_approval=l3_approval)
+    if lag_approval is not None:
+        check_lag(lag_approval)
+        configs = lag_grid()
+    else:
+        configs = grid(l3_approval=l3_approval)
     init = (setup.model.info, log_probs, lengths, identical, sets, negatives)
     with ProcessPoolExecutor(max_workers=workers, initializer=_init, initargs=init) as pool:
         rows_a = list(
@@ -449,8 +494,17 @@ def tune(per_reciter: int, workers: int, l3_approval: str | None = None) -> Path
         clips=[*sets["A"], *sets["B"]],
         parameters={
             "chunk_ms": ex.CHUNK_MS,
-            "tracker_grid": TRACKER_GRID,
-            "aligner_grid": ALIGNER_GRID,
+            "tracker_grid": TRACKER_GRID if lag_approval is None else LAG_GRID_TRACKER,
+            "aligner_grid": (
+                {**ALIGNER_GRID, **({"pause_ms": L3_PAUSE_MS} if l3_approval else {})}
+                if lag_approval is None
+                else {"provisional_complete_logprob": LAG_L1_LOGPROB}
+            ),
+            "lag_candidates": (
+                None
+                if lag_approval is None
+                else {"approval": lag_approval, "l2_normalised_mean_and_floor": LAG_L2}
+            ),
             "per_reciter": per_reciter,
             "held_out_headline_clips": len(held_out),
             "identical_clips_veto_only": {k: len(v) for k, v in identical.items()},
@@ -545,12 +599,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--l3-approval", default=None, help="L3:<decision id> (disabled candidate until approved)"
     )
+    parser.add_argument(
+        "--lag-approval", default=None, help=f"{LAG_GATE}: run the L1/L2 grid instead"
+    )
     args = parser.parse_args(argv)
     if args.l3_approval is not None:
         check_l3(args.l3_approval)
+    if args.lag_approval is not None:
+        check_lag(args.lag_approval)
+        if args.l3_approval is not None:
+            parser.error("--lag-approval and --l3-approval are separate grids")
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")  # the report uses ε and ₃
-    tune(args.per_reciter, args.workers, args.l3_approval)
+    tune(args.per_reciter, args.workers, args.l3_approval, args.lag_approval)
     return 0
 
 

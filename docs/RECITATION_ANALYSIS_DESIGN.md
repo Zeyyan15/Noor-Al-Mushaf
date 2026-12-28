@@ -48,8 +48,8 @@ Provisional tuning (`D-050`) already showed that thresholds alone do not fix thi
 
 | # | Change | Component | Expected effect | Risk / safeguard | Needs |
 |---|---|---|---|---|---|
-| L1 | **Provisional word completion**: treat the current word as complete when its last letter has a strong posterior, without waiting for the next word or 400 ms of quiet | S3 aligner (frozen S1–S6 code) | removes about one word of structural lag | premature confirmation inside restarts; keep `D-027` evidence rules unchanged; validate on the headline | approval to change S3 |
-| L2 | **Evidence-normalised confirmation**: confirm on the mean credit of the last *n* words plus the margin, instead of a fixed summed score of 2.0; allow the first word of a session when its credit and margin are high | A4 tracker (frozen) | first highlight on the first word; short Ayahs confirmable | must keep `D-027` (stricter repeat margin) and the 2% T3 limit; validate on the headline | approval to change A4 |
+| L1 | **Provisional word completion**: treat the current word as complete when its last letter has a strong posterior, without waiting for the next word or 400 ms of quiet | S3 aligner (frozen S1–S6 code) | removes about one word of structural lag | premature confirmation inside restarts; keep `D-027` evidence rules unchanged; validate on the headline | **Approved (`D-054`) and implemented** as an opt-in setting (`provisional_complete_logprob`, off by default); synthetic tests incl. all six `D-027` pairs pass; grid run pending |
+| L2 | **Evidence-normalised confirmation**: confirm on the mean credit of the last *n* words plus the margin, instead of a fixed summed score of 2.0; allow the first word of a session when its credit and margin are high | A4 tracker (frozen) | first highlight on the first word; short Ayahs confirmable | must keep `D-027` (stricter repeat margin) and the 2% T3 limit; validate on the headline | **Approved (`D-054`) and implemented** as an opt-in setting (`normalised_min_mean` / `normalised_min_score`, off by default; never for skips, jumps or copies); grid run pending |
 | L3 | **`pause_ms` in the tuning grid** (config only, no code change) | S3 config | shorter quiet before completion | same selection rule (S6 §11.2, `D-045`) | **Approved (`D-053`) and run** (`e0-tuning-20261228T075351Z`): no configuration meets ε; 250 ms adds about +0.7 exact and +2–5 coverage points with +1.4–2.8 FCR points on set A, and +0.4 exact on set B; marginal, defaults unchanged |
 | L4 | **Windowed incremental inference**: run the model on a sliding window (left context plus the new 0.5 s chunk) instead of the whole clip | runner / live provider | realistic live behaviour; bounded CPU | needs measurement on this laptop; part of E4 | **Implemented** as `ml/acoustic/sliding_window.py` (used by the disabled live provider); offline compute latency measured in §8.3. Live use needs G10; streaming evaluation is E4 (G18) |
 | L5 | **Headline-based re-selection** of any of the above | evaluation | real evidence for each change | defaults stay until a configuration meets every limit | A-4 annotations |
@@ -183,7 +183,7 @@ Options, each needing a decision:
 - **L1** (provisional word completion) changes the frozen S3 aligner.
 - **L2** (evidence-normalised confirmation instead of the fixed summed score of 2.0) changes the frozen A4 tracker.
 
-Coding either would change frozen modules, so neither was coded. They stay proposals for the user to approve. L3 is available as a disabled tuning candidate (`e0_tune --l3-approval`; tests in `ml/tests/test_acoustic_e0_tune.py`).
+Both were approved on 2026-12-28 (`D-054`) and added as opt-in settings that are off by default, so earlier behaviour is unchanged. Tests are in `ml/tests/test_lag_candidates.py`. L3 is available as a disabled tuning candidate (`e0_tune --l3-approval`; tests in `ml/tests/test_acoustic_e0_tune.py`).
 
 ### 8.5 Live Tajweed hook
 

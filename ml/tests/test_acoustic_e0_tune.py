@@ -154,3 +154,38 @@ def test_l3_grid_adds_pause_ms_and_keeps_the_default() -> None:
     assert len(configs) == 48
     assert {a["pause_ms"] for _, _, a in configs} == {400, 250}
     assert sum(is_default(t, a) for _, t, a in configs) == 1
+
+
+# -- L1/L2 grid (D-054) -------------------------------------------------------------------------
+
+
+def test_lag_grid_needs_its_approval() -> None:
+    from ml.acoustic.e0_tune import CandidateRefusedError, check_lag
+
+    for bad in (None, "", "D-053", "L1"):
+        with pytest.raises(CandidateRefusedError):
+            check_lag(bad)
+    assert check_lag("D-054") == "D-054"
+
+
+def test_lag_grid_is_fixed_and_includes_the_defaults() -> None:
+    import math
+
+    from ml.acoustic.e0_tune import is_default, lag_grid
+
+    configs = lag_grid()
+    assert len(configs) == 24
+    assert len({c for c, _, _ in configs}) == 24
+    assert sum(is_default(t, a) for _, t, a in configs) == 1
+    l1_values = {a.get("provisional_complete_logprob") for _, _, a in configs}
+    assert l1_values == {None, math.log(0.9), math.log(0.7)}
+    for _, tracker, _ in configs:
+        assert tracker.get("normalised_min_mean") in (None, 0.8)
+        assert "min_repeat_margin" not in tracker  # D-027 margin stays at its default
+
+
+def test_lag_and_l3_grids_cannot_be_combined() -> None:
+    from ml.acoustic.e0_tune import main
+
+    with pytest.raises(SystemExit):
+        main(["--lag-approval", "D-054", "--l3-approval", "L3:D-053"])

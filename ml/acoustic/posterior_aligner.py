@@ -31,7 +31,10 @@ Mapping back to words (design §4.4 step 4): the best path ending in each state
 is traced back over the frames kept (``max_window_frames``). Consecutive frames
 in one word form a *visit*. A visit is **complete** when the path passed the
 word's last letter and then either moved on to later speech or stayed quiet for
-at least ``pause_ms``, or a pause boundary followed. Its **credit** is
+at least ``pause_ms``, or a pause boundary followed. L1 (``D-054``, off unless
+``provisional_complete_logprob`` is set): it is also complete as soon as its last
+letter reaches that log-probability on some frame. Pause and ``D-027`` evidence
+rules are unchanged. Its **credit** is
 ``clip(1 + mean_gap / credit_gap_scale, -1, 1)``, where ``mean_gap`` is the mean,
 over the frames aligned to the word's letters (blank frames excluded), of the
 path unit's log-probability minus the best unit's (``<= 0``): a perfectly
@@ -131,6 +134,9 @@ class PosteriorAlignerConfig:
     rival_reach_words: int = 30
     rival_tries: int = 40
     off_passage_frames: int = 50
+    # L1 (D-054), off by default: a word whose last letter has a frame log-probability
+    # of at least this value is complete without waiting for later speech or a pause.
+    provisional_complete_logprob: float | None = None
 
     def __post_init__(self) -> None:
         for name in ("max_skip_words", "max_back_words"):
@@ -165,6 +171,11 @@ class PosteriorAlignerConfig:
         ):
             if getattr(self, name) < 1:
                 raise ContractViolation(f"{name} must be >= 1")
+        value = self.provisional_complete_logprob
+        if value is not None and (not math.isfinite(value) or value > 0):
+            raise ContractViolation(
+                "provisional_complete_logprob must be a finite log-probability <= 0"
+            )
 
 
 @dataclass(slots=True)
@@ -609,7 +620,12 @@ class PosteriorAlignmentSession:
                 last_t = letter_frames[-1][0]
                 trailing = self._trailing_quiet(visits, vi, last_t)
                 marked_after = any(m > last_t for m in self._pause_marks)
-                step.complete = later_speech or trailing >= self._pause_frames or marked_after
+                step.complete = (
+                    later_speech
+                    or trailing >= self._pause_frames
+                    or marked_after
+                    or self._last_letter_strong(visit, position)
+                )
                 step.matched = step.complete and step.credit >= cfg.word_match_credit
             if step.complete:
                 step.contribution = step.credit
@@ -635,6 +651,19 @@ class PosteriorAlignmentSession:
         ]
         mean_gap = sum(gaps) / len(gaps)
         return max(-1.0, min(1.0, 1.0 + mean_gap / self.config.credit_gap_scale))
+
+    def _last_letter_strong(self, visit: _Visit, position: int) -> bool:
+        """L1 (D-054): provisional completion on a strong last-letter posterior (off if unset)."""
+        threshold = self.config.provisional_complete_logprob
+        if threshold is None:
+            return False
+        t0 = self._window_start
+        last = self._last_letter[position]
+        best = max(
+            (float(self._rows[t - t0][self._unit_col[s]]) for t, s in visit.frames if s == last),
+            default=-math.inf,
+        )
+        return best >= threshold
 
     def _trailing_quiet(self, visits: list[_Visit], index: int, last_t: int) -> int:
         t0 = self._window_start
