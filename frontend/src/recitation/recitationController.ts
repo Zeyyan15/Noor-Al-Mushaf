@@ -191,6 +191,7 @@ export const emptyStats = (passageId: PassageId | null = null): SessionStats => 
 export const TAJWEED_FETCH_FAILED = "The Tajweed report could not be loaded from the server.";
 
 export interface RecitationOptions {
+  requireReal?: boolean;
   /** Delays before each retry of a request that got no answer. Default: 250 ms, 1 s. */
   retryDelaysMs?: readonly number[];
   /** Most chunks allowed to wait for the server before transmission stops. Default 20 (10 s). */
@@ -368,6 +369,7 @@ export class RecitationController {
   private pumping: Promise<void> | null = null;
   private stopped = true; // no session is accepting audio
   private generation = 0;
+  private readonly requireReal: boolean;
   private readonly retryDelays: readonly number[];
   private readonly maxBacklog: number;
   private readonly maxProviderFailures: number;
@@ -382,6 +384,7 @@ export class RecitationController {
     private readonly onChange: (snapshot: RecitationSnapshot) => void,
     options: RecitationOptions = {},
   ) {
+    this.requireReal = options.requireReal ?? false;
     this.retryDelays = options.retryDelaysMs ?? [250, 1000];
     this.maxBacklog = options.maxBacklog ?? 20;
     this.maxProviderFailures = options.maxProviderFailures ?? 3;
@@ -399,7 +402,7 @@ export class RecitationController {
   }
 
   /** Create a session for `passageId`, then open the microphone. Call from a user action. */
-  async start(passageId: PassageId): Promise<void> {
+  async start(passageId: PassageId, resumePosition?: number): Promise<void> {
     if (this.snap.phase !== "idle" && this.snap.phase !== "failed") return;
     const generation = ++this.generation;
     await this.idle(); // let a previous session's last chunks and end call finish
@@ -415,7 +418,7 @@ export class RecitationController {
       tajweed: { kind: "none" },
       phase: "starting",
     });
-    const created = await createSession(this.fetchImpl, passageId);
+    const created = await createSession(this.fetchImpl, passageId, resumePosition);
     if (generation !== this.generation) {
       // Stopped while the session was being created: release it on the server.
       if (created.kind === "ok") void endSession(this.fetchImpl, created.body.session_id);
@@ -423,6 +426,11 @@ export class RecitationController {
     }
     if (created.kind !== "ok") {
       this.update({ phase: "failed", failure: describeFailure(created, "start") });
+      return;
+    }
+    if (created.body.provider.kind === "SCRIPTED" && this.requireReal) {
+      void endSession(this.fetchImpl, created.body.session_id);
+      this.update({phase:"failed",failure:{message:"Speech recognition is unavailable. Please restart the local recognizer.",errorCode:null}});
       return;
     }
     this.stopped = false;
@@ -578,6 +586,19 @@ export class RecitationController {
     return { outcome, retried };
   }
 
+  private finishSpeech(result: {tail_text?: string; last_valid_position: number | null; last_valid_word_id: string | null}): void {
+    const { tail_text, last_valid_position: position, last_valid_word_id: wordId } = result;
+    if (tail_text && !this.snap.heard) this.update({ heard: tail_text });
+    if (this.snap.session?.provider.provider_id !== "ctc-baseline" || !wordId || position === null ||
+        this.snap.confirmed?.wordId === wordId || !this.snap.lastUpdate) return;
+    const stats = this.snap.stats;
+    this.update({
+      confirmed: {position, wordId, sequence: this.snap.lastUpdate.sequence_number},
+      stats: stats.trackedPositions.includes(position) ? stats :
+        {...stats, trackedPositions: [...stats.trackedPositions, position]},
+    });
+  }
+
   private async run(op: Op): Promise<void> {
     const session = this.snap.session;
     if (!session) return;
@@ -589,7 +610,7 @@ export class RecitationController {
         this.providerFailures = 0;
         this.consecutiveRejections = 0;
         const confirmed = nextConfirmed(this.snap.confirmed, outcome.body);
-        const heard = nextHeard(this.snap.heard, outcome.body);
+        const heard = outcome.body.interim_text?.trim() || nextHeard(this.snap.heard, outcome.body);
         const stats = this.snap.stats;
         const status = outcome.body.status;
         const tracked =
@@ -658,6 +679,7 @@ export class RecitationController {
       if (outcome.kind === "network") {
         this.update({ notice: "The server could not be told that the session ended; it will expire it automatically." });
       }
+      if (outcome.kind === "ok") this.finishSpeech(outcome.body);
       this.update({ stats: { ...this.snap.stats, ended: true } });
       await this.loadTajweed(id);
       return;
@@ -666,7 +688,7 @@ export class RecitationController {
     const { outcome } = await this.withRetry(() => call(this.fetchImpl, id));
     if (outcome.kind === "ok") {
       this.update({ session: outcome.body, latestStatus: outcome.body.latest_status });
-      if (op.kind === "pause") await this.loadTajweed(id);
+      if (op.kind === "pause") { this.finishSpeech(outcome.body); await this.loadTajweed(id); }
     } else {
       this.abandon(describeFailure(outcome, "control"), outcome);
     }

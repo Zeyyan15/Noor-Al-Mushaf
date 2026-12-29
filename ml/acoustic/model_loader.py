@@ -283,7 +283,7 @@ class TransformersCtcLoader:
 
             def log_probs(self, samples: np.ndarray) -> np.ndarray:
                 inputs = extractor(samples, sampling_rate=16_000, return_tensors="pt")
-                with torch.no_grad():
+                with torch.inference_mode():
                     logits = model(inputs.input_values).logits[0]
                 return torch.log_softmax(logits, dim=-1).numpy()
 

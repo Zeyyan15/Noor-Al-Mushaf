@@ -491,3 +491,34 @@ test("D-034: an unexpected server error stops the session and never confirms the
   assert.equal(server.of("audio").filter((r) => r.headers["X-Sequence-Number"] === "1").length, 1); // not retried
   balanced(s);
 });
+
+test("learner mode rejects a scripted session before requesting microphone access", async () => {
+  const { env, controller, snapshots } = setup({ requireReal:true });
+  await controller.start("1:1-1:7");
+  await drained(controller);
+  assert.equal(env.requests,0);
+  assert.equal(snapshots.at(-1)?.phase,"failed");
+  assert.equal(snapshots.at(-1)?.session,null);
+});
+
+
+test("a final word confirmed while draining the last frames updates the saved position", async () => {
+  const { env, server, controller } = setup({requireReal:true});
+  const session = server.session();
+  session.provider = {...session.provider, provider_id:"ctc-baseline", kind:"TEMPORARY_BASELINE"};
+  server.script = r => {
+    if (r.kind === "create") return {status:201, body: session};
+    if (r.kind === "end") return {status:200, body:{
+      session_id:session.session_id, state:"ENDED", last_valid_position:3,
+      last_valid_word_id:"1:1:4", audio_state_discarded:true
+    }};
+    return undefined;
+  };
+  await controller.start("1:1-1:7");
+  speak(env, 0.8);
+  await drained(controller);
+  await controller.stop();
+  await drained(controller);
+  assert.equal(controller.snapshot.confirmed?.wordId, "1:1:4");
+  assert.ok(controller.snapshot.stats.trackedPositions.includes(3));
+});

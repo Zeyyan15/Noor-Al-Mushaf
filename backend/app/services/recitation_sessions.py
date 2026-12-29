@@ -32,7 +32,7 @@ import uuid
 from collections.abc import Callable, Mapping
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeoutError
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from uuid import UUID
 
 from backend.app.api.v1.contract import check_audio_content_type
@@ -161,6 +161,7 @@ class _Session:
     state: SessionState = SessionState.CREATED
     lock: threading.Lock = field(default_factory=threading.Lock)
     last_sequence: int | None = None
+    boundary_updates: int = 0  # extra internal alignment updates, never HTTP chunk IDs
     min_next_stream_ms: int = 0
     accepted_chunks: int = 0
     ended_at: float | None = None
@@ -459,16 +460,41 @@ class RecitationService:
                 position = None
             return session.passage.passage_id, position, session.word_id(position)
 
+    def _finish_speech(self, session: _Session) -> str | None:
+        """Drain delayed frames before pausing or discarding the session's audio."""
+        finish = getattr(self.provider, "finish", None)
+        stream = session.stream
+        if (not callable(finish) or not stream or session.paused or session.last_sequence is None
+                or session.tracker is None or session.aligner is None):
+            return None
+        try:
+            future = self._executor.submit(finish, stream, session.last_sequence + session.boundary_updates + 1)
+            try:
+                result = future.result(timeout=self.timeout_s)
+            except FutureTimeoutError:
+                session.stream = None
+                future.add_done_callback(lambda _: self._close_stream(stream))
+                return None
+            if result is not None:
+                session.boundary_updates += 1
+                candidates = session.aligner.update(result, session.tracker.anchor())
+                session.tracker.update(candidates)
+                return greedy_letters(result.preview_frames)
+        except Exception as exc:
+            logger.warning("Unable to finish speech: %s", type(exc).__name__)
+        return None
+
     def pause(self, session_id: str) -> SessionResponse:
         """Deliberate pause (API-11). Pausing a paused session is a no-op (safe retry)."""
         session = self._lookup(session_id)
         with session.lock:
             self._require_live(session)
             assert session.tracker is not None
+            tail = self._finish_speech(session)
             if not session.paused:
                 session.tracker.pause()
             session.last_activity = self.clock()
-            return self._response(session)
+            return self._response(session).model_copy(update={"tail_text": tail})
 
     def resume(self, session_id: str) -> SessionResponse:
         """End a deliberate pause (API-12). Resuming an unpaused session is a no-op."""
@@ -485,6 +511,7 @@ class RecitationService:
         """API-05. Idempotent: ending an ended or expired session reports it ended."""
         session = self._lookup(session_id)
         with session.lock:
+            tail = self._finish_speech(session)
             self._close(session, SessionState.ENDED, self.clock())
             position = session.last_valid_position
             return EndSessionResponse(
@@ -493,6 +520,7 @@ class RecitationService:
                 last_valid_position=position,
                 last_valid_word_id=session.word_id(position),
                 audio_state_discarded=True,
+                tail_text=tail,
             )
 
     # -- API-03 ------------------------------------------------------------------------
@@ -686,7 +714,8 @@ class RecitationService:
             raise self._fail(session, seq, result.error_code)  # 8 / 9 / 10
 
         try:
-            hypotheses = session.aligner.update(result, session.tracker.anchor())
+            aligned = replace(result, sequence_number=seq + session.boundary_updates) if session.boundary_updates else result
+            hypotheses = session.aligner.update(aligned, session.tracker.anchor())
         except Exception as exc:
             logger.warning("Alignment failed: %s", type(exc).__name__)
             raise self._fail(session, seq, ErrorCode.ALIGNMENT_FAILED) from None
@@ -743,8 +772,9 @@ class RecitationService:
         info = provider.info
         try:  # display only (D-060); never used for tracking
             heard = greedy_letters(result.frame_posteriors)
+            interim = greedy_letters(result.preview_frames)
         except Exception:  # never fail a chunk over a display aid
-            heard = None
+            heard = interim = None
         t_s = time.perf_counter()
         return TrackingUpdate(  # 11 (NO_SPEECH -> WAITING) and 12
             session_id=session.session_id,
@@ -762,6 +792,7 @@ class RecitationService:
             events=events,
             event_details=details,
             heard_letters=heard,
+            interim_text=interim,
             provider_id=info.provider_id,
             provider_kind=info.kind,
             stream_start_ms=headers.stream_start_ms,

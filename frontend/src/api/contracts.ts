@@ -206,6 +206,7 @@ export interface CreateSessionRequest {
 }
 
 export interface SessionResponse {
+  tail_text?: string;
   session_id: string;
   passage_id: PassageId;
   state: SessionState;
@@ -263,6 +264,7 @@ export interface TrackingUpdate {
   event_details?: TrackingEventDetail[];
   /** D-060: raw letters the model heard in this chunk (greedy CTC). Display only, never a confirmed reading. */
   heard_letters?: string | null;
+  interim_text?: string | null;
   provider_id: string;
   provider_kind: ProviderKind;
   stream_start_ms: number;
@@ -272,6 +274,7 @@ export interface TrackingUpdate {
 }
 
 export interface EndSessionResponse {
+  tail_text?: string;
   session_id: string;
   state: "ENDED";
   last_valid_position: PassagePosition | null;

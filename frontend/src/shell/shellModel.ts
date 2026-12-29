@@ -12,13 +12,15 @@ import { tajweedTally } from "../recitation/TajweedPanel.tsx";
 
 // -- routes ---------------------------------------------------------------------------
 
-export const ROUTES = ["dashboard", "reader", "library", "live", "tajweed", "progress", "settings"] as const;
+export const ROUTES = ["dashboard", "reader", "live", "library", "memorize", "search", "tajweed", "progress", "settings"] as const;
 export type Route = (typeof ROUTES)[number];
 
 export const ROUTE_LABELS: Record<Route, string> = {
   dashboard: "Dashboard",
   reader: "Quran Reader",
   library: "Recitation Library",
+  memorize: "Memorization",
+  search: "Quran & Hadith",
   live: "Live Recitation",
   tajweed: "Tajweed Feedback",
   progress: "Learning Progress",
@@ -28,7 +30,9 @@ export const ROUTE_LABELS: Record<Route, string> = {
 export const ROUTE_DESCRIPTIONS: Record<Route, string> = {
   dashboard: "Your reading and recitation at a glance",
   reader: "Read the Quran in Uthmani script",
-  library: "Listen to expert recitations stored on this computer",
+  library: "Listen by ayah and repeat a passage",
+  memorize: "Recall an ayah and plan your next review",
+  search: "Explore the text and its sources",
   live: "Recite and follow the highlighted word",
   tajweed: "Supported Tajweed checks and their results",
   progress: "Sessions and saved reading positions",
@@ -119,7 +123,7 @@ export function recordingState(s: RecitationSnapshot): RecordingState {
         return { key: "uncertain", label: "Uncertain", detail: "Listening, but not sure of the position yet.", micLive: true };
       }
       if (s.counts.pending > 0) {
-        return { key: "processing", label: "Listening", detail: `Processing ${s.counts.pending} audio chunk(s)…`, micLive: true };
+        return { key: "processing", label: "Listening", detail: "Listening to your recitation.", micLive: true };
       }
       return { key: "listening", label: "Listening", detail: "Microphone on. Recite at your own pace.", micLive: true };
     case "idle":
@@ -197,10 +201,10 @@ export function passageLabel(passageId: PassageId | string | null): string {
 
 /** Supported Tajweed scope of this build (docs/TAJWEED_ASSESSMENT.md §5.5); shown, never assessed here. */
 export const TAJWEED_SCOPE: readonly { rule: string; name: string; status: "checked" | "style" | "off"; note: string }[] = [
-  { rule: "MADD_MUTTASIL", name: "Madd muttasil", status: "checked", note: "Checks that the vowel before the hamza is lengthened. It does not count exact harakat." },
-  { rule: "MADD_LAZIM", name: "Madd lazim", status: "checked", note: "Checks that the vowel is lengthened. Rare in Juz 30, so its evidence is the weakest." },
-  { rule: "MADD_MUNFASIL", name: "Madd munfasil", status: "style", note: "Checked only when a recitation style (2 or 4 counts) is chosen. Both styles are correct Hafs." },
-  { rule: "GHUNNAH", name: "Ghunnah", status: "off", note: "Not assessed: too many false alarms on expert recordings (5.7%)." },
+  { rule: "MADD_MUTTASIL", name: "Madd muttasil", status: "checked", note: "Listen for the long vowel before a hamza in the same word." },
+  { rule: "MADD_LAZIM", name: "Madd lazim", status: "checked", note: "Practise the long vowel followed by a permanent sukun." },
+  { rule: "MADD_MUNFASIL", name: "Madd munfasil", status: "style", note: "Listen for a long vowel at the end of a word followed by a hamza in the next word." },
+  { rule: "GHUNNAH", name: "Ghunnah", status: "off", note: "Listen for nasal resonance and ask your teacher to review it." },
   { rule: "QALQALAH", name: "Qalqalah", status: "off", note: "Not assessed: no validated way to judge the bounce yet." },
-  { rule: "OTHER", name: "Noon sakinah, Makharij, Sifaat", status: "off", note: "Not assessed by this prototype." },
+  { rule: "OTHER", name: "Noon sakinah, Makharij, Sifaat", status: "off", note: "Review these rules with a qualified teacher." },
 ];

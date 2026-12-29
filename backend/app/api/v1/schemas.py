@@ -229,6 +229,7 @@ class SessionResponse(ContractModel):
     last_valid_position: int | None = Field(ge=0)
     last_valid_word_id: str | None
     last_sequence_number: int | None = Field(ge=0)
+    tail_text: str | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class ServerTimings(ContractModel):
@@ -288,6 +289,7 @@ class TrackingUpdate(ContractModel):
     message: str | None = Field(default=None, max_length=300)
     events: list[TrackingEvent]
     event_details: list[TrackingEventDetail] = Field(default_factory=list)
+    interim_text: str | None = Field(default=None, max_length=200)
     heard_letters: str | None = Field(
         default=None,
         max_length=200,
@@ -330,6 +332,7 @@ class EndSessionResponse(ContractModel):
     last_valid_position: int | None = Field(ge=0)
     last_valid_word_id: str | None
     audio_state_discarded: Literal[True]
+    tail_text: str | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class TajweedResultOut(ContractModel):

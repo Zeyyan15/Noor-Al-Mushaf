@@ -1,0 +1,24 @@
+.app-root .stage-live .ayah-text .word {
+  display:inline-block; vertical-align:baseline; margin:.13em .025em; padding:.04em .21em .08em;
+  line-height:1.75; border:1px solid var(--line-strong); border-radius:.29em;
+  background:var(--surface); scroll-margin-block:110px; transition:background .16s,border-color .16s,box-shadow .16s;
+}
+.app-root .stage-live .ayah-text .word:hover {border-color:var(--emerald-600)}
+.app-root .stage-live .ayah-text .word.word-highlight {
+  color:#10291f;background:#ffdf93; border-color:#aa6b11;box-shadow:0 0 0 2px #dfa23d;
+}
+.app-root .stage-live .ayah-text .word.word-highlight-live {animation:followWord .38s ease-out}
+.app-root .stage-live .ayah-text .word.word-highlight-held {box-shadow:0 0 0 1px #dfa23d}
+.app-root .stage-live .ayah-text .word.word-highlight-ended {background:var(--gold-soft);color:var(--ink);box-shadow:none}
+.app-root .stage-live .ayah-text .word[data-preview=true] {
+  background:var(--emerald-50);color:var(--emerald-800);border:1px dashed var(--emerald-700);
+  outline:1px dashed var(--emerald-600);outline-offset:2px;
+}
+.stage-live .ayah:has(.word-highlight) .ayah-marker {background:#ffdf93;color:#172e25;border-color:#ba8524}
+.stage-live .ayah:has(.word-highlight){background:color-mix(in srgb,var(--gold-soft) 25%,transparent)}
+.guide-key{display:flex;align-items:center;gap:.4rem;font-size:.8rem}
+.guide-key i{width:13px;height:13px;background:#ffdf93;border:1px solid #b87918;border-radius:4px;margin-left:.4rem}
+.guide-key i+i{background:var(--emerald-50);border:1px dashed var(--emerald-700)}
+.session-notes{margin-bottom:1rem;font-size:.9rem}
+@keyframes followWord{from{box-shadow:0 0 0 .23em #f4c35f65}to{box-shadow:0 0 0 2px #dfa23d}}
+@media(prefers-reduced-motion: reduce){.app-root .stage-live .ayah-text .word{transition:none;animation:none!important}}

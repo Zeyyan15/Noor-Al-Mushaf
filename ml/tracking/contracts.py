@@ -380,6 +380,7 @@ class RecognitionResult:
     replaces_from_ms: int | None = None
     stable_until_ms: int | None = None
     frame_posteriors: FramePosteriors | None = None
+    preview_frames: FramePosteriors | None = None
     error_code: ErrorCode | None = None
     message: str | None = None
 

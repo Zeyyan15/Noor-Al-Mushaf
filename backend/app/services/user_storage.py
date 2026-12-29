@@ -34,10 +34,12 @@ from typing import TypeVar
 
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.app.db.models import (
+    Revision,
     CONTRASTS,
     DEFAULT_CONTRAST,
     DEFAULT_TEXT_SIZE,
@@ -118,6 +120,14 @@ class ProgressItem:
     saved_at: datetime
 
 
+def as_utc(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+
+def upsert(db: Session, table):
+    return (sqlite_insert if db.get_bind().dialect.name == "sqlite" else insert)(table)
+
+
 class UserStorageService:
     def __init__(
         self,
@@ -163,7 +173,7 @@ class UserStorageService:
                 ).one_or_none()
                 if client is None:
                     invalid = True
-                elif now - client.last_activity_at >= self.retention:
+                elif now - as_utc(client.last_activity_at) >= self.retention:
                     db.delete(client)  # expired: removed now, not only by the sweep
                     invalid = True
                 else:
@@ -199,7 +209,7 @@ class UserStorageService:
     def client_state(self, token: str | None) -> ClientState:
         return self._authenticated(
             token,
-            lambda db, c, now: ClientState(c.progress_enabled, c.created_at, c.last_activity_at),
+            lambda db, c, now: ClientState(c.progress_enabled, as_utc(c.created_at), as_utc(c.last_activity_at)),
         )
 
     def set_progress_enabled(self, token: str | None, enabled: bool) -> ClientState:
@@ -207,7 +217,7 @@ class UserStorageService:
 
         def work(db: Session, client: AnonymousClient, now: datetime) -> ClientState:
             client.progress_enabled = enabled
-            return ClientState(enabled, client.created_at, client.last_activity_at)
+            return ClientState(enabled, as_utc(client.created_at), as_utc(client.last_activity_at))
 
         return self._authenticated(token, work)
 
@@ -251,7 +261,7 @@ class UserStorageService:
             raise StorageError(ErrorCode.VALIDATION_ERROR, "The request is not valid")
 
         def work(db: Session, client: AnonymousClient, now: datetime) -> Preferences:
-            stmt = insert(ReadingPreferences).values(
+            stmt = upsert(db, ReadingPreferences).values(
                 client_id=client.id, text_size=text_size, contrast=contrast, updated_at=now
             )
             db.execute(
@@ -276,7 +286,7 @@ class UserStorageService:
                 .order_by(ReadingProgress.saved_at.desc(), ReadingProgress.passage_id)
             ).all()
             items = [
-                ProgressItem(r.passage_id, r.last_valid_position, r.last_valid_word_id, r.saved_at)
+                ProgressItem(r.passage_id, r.last_valid_position, r.last_valid_word_id, as_utc(r.saved_at))
                 for r in rows
             ]
             return client.progress_enabled, items
@@ -308,7 +318,7 @@ class UserStorageService:
                 "last_valid_word_id": word_id,
                 "saved_at": now,
             }
-            stmt = insert(ReadingProgress).values(
+            stmt = upsert(db, ReadingProgress).values(
                 client_id=client.id, passage_id=passage_id, **values
             )
             db.execute(
@@ -319,4 +329,33 @@ class UserStorageService:
             )
             return ProgressItem(passage_id, position, word_id, now)
 
+        return self._authenticated(token, work)
+
+    def revision_queue(self, token: str | None, ayah: str | None = None, action: str = "list"):
+        """Update one learner's revision card and return their queue, due first."""
+        def work(db: Session, client: AnonymousClient, now: datetime):
+            if ayah is not None:
+                if not client.progress_enabled and action != "remove":
+                    raise StorageError(ErrorCode.PROGRESS_DISABLED, PROGRESS_DISABLED_MESSAGE)
+                row = db.get(Revision, (client.id, ayah))
+                if action == "remove":
+                    if row:
+                        db.delete(row)
+                else:
+                    if not row:
+                        row = Revision(client_id=client.id, ayah=ayah, attempts=0, streak=0,
+                                       reviewed_at=now, next_review=now)
+                        db.add(row)
+                    if action in ("again", "recalled"):
+                        row.attempts += 1
+                        row.reviewed_at = now
+                        row.streak = row.streak + 1 if action == "recalled" else 0
+                        days = (0, 1, 3, 7, 14, 30)[min(row.streak, 5)]
+                        row.next_review = now + timedelta(days=days)
+                db.flush()
+            rows = db.scalars(select(Revision).where(Revision.client_id == client.id)
+                              .order_by(Revision.next_review, Revision.ayah))
+            return [dict(ayah=r.ayah, attempts=r.attempts, streak=r.streak,
+                         reviewed_at=as_utc(r.reviewed_at), next_review=as_utc(r.next_review))
+                    for r in rows]
         return self._authenticated(token, work)

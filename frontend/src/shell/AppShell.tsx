@@ -17,6 +17,8 @@ import {
 const ICONS: Record<Route | "menu" | "collapse" | "sun" | "moon" | "system" | "close", string> = {
   dashboard: "M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z",
   reader: "M4 4.5C6.5 3.5 9 3.5 12 5c3-1.5 5.5-1.5 8-.5V19c-2.5-1-5-1-8 .5-3-1.5-5.5-1.5-8-.5zM12 5v14.5",
+  memorize: "M6 3h12v18l-6-4-6 4z M9 8h6 M9 12h4",
+  search: "M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0z M16 16l6 6",
   library: "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
   live: "M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7",
   tajweed: "M12 3l2.4 5.2 5.6.6-4.2 3.8 1.2 5.6L12 15.4 7 18.2l1.2-5.6L4 8.8l5.6-.6z",
@@ -165,7 +167,7 @@ export function AppShell(props: AppShellProps) {
         <div className="sidebar-foot">
           {testMode ? <p className="sidebar-note">TEST MODE server: recognition is scripted.</p> : null}
           {realAsr ? (
-            <p className="sidebar-note sidebar-note-real">Real speech recognition (research baseline, not validated).</p>
+            <p className="sidebar-note sidebar-note-real">Speech recognition is active. Check uncertain words against the text.</p>
           ) : null}
           <button
             type="button"

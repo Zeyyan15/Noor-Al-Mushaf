@@ -1,50 +1,39 @@
 # Noor-Al-Mushaf
 
-A Quran recitation assistant, built as an academic research prototype (FYP; `D-029`). The user picks a passage and recites it; the application follows along and highlights the current word, keeping the last confirmed word when it is unsure.
+Noor-Al-Mushaf follows a selected passage during recitation and provides a Quran reader, listening, revision and reference search. The implementation brief is in [MASTER_PROMPT.md](docs/MASTER_PROMPT.md). The older research plans and evidence below describe earlier development stages.
 
-## Status (2026-12-26)
+## On the configured Windows desktop
 
-| Part | Status |
-|---|---|
-| Implementation Phase 1, the application (A1–A12) | **Implemented and tested.** Manual verification is still pending (`docs/A12_MANUAL_VERIFICATION.md`) |
-| Speech recognition in the application | **Not connected.** The only provider is the scripted one, labelled **TEST MODE** on screen; it replays a prepared script and ignores what is said. A9 is blocked, and G10 (live wiring) is deferred until the E0 report |
-| Implementation Phase 2, acoustic research (E0–E4) | Foundations (S1–S7) done. E0 model (C1) downloaded and verified; offline smoke test and validation diagnostics run on 1,750 Juz 30 clips (2026-12-27; dataset reference only, never compared with the 85% target; `docs/E0_MODEL_READINESS_REVIEW.md` §26–§29). The headline needs the annotators (A-4); E1–E4 not started |
-| Targets | 85% position accuracy and D-026 latency (p95 ≤ 2.5 s end to end): **not evaluated**. Measured evidence: `docs/FINAL_ACCEPTANCE_EVIDENCE.md` |
+Double-click **Start-Noor.cmd** in the repository root. Leave the window open while practising. The launcher loads the local Arabic speech model and serves the app and API together on [127.0.0.1:5173](http://127.0.0.1:5173/). Cold startup can take a minute. Press Ctrl+C in the server window to stop. Use the same browser profile and address to retrieve saved work.
 
-Scope (`D-031`): passage selection, live highlighting, uncertainty handling, error recovery, mistake marks from the tracker (`D-041`), and opt-in progress and preferences. Not in scope now: Quran audio playback, memorisation, retrieval, Urdu voice commands, Tajweed feedback (`D-007`), and reference-Qari comparison.
+- **Live Recitation** supports Al-Fatiha and Juz 30. Select a passage and start reciting. Allow microphone access when prompted. Interim letters are the recognizer's latest estimate. Only confirmed positions move the highlight. Pause or stop to finish processing the last audio. The Arabic checkpoint is a general speech model. It can insert, miss or misread words, especially at boundaries.
+- **Quran Reader and Recitation Library** cover 114 Surahs. Play Alafasy or Husary by ayah via EveryAyah, adjust speed, repeat, and choose an end ayah. The reciter is also used for the reference on the live screen. An optional local Muaalem archive is separate from this player and the speech checkpoint.
+- **Memorization** lets you hide and reveal the text. Enable saving in Settings to save a revision card. Self-rated recall schedules reviews after 1, 3, 7, 14 and 30 days. Practise again resets the interval. Use Settings to manage storage. Session history is in memory for the visit. Confirmed reading positions, revision and display preferences use the database.
+- **Quran & Hadith** searches local Tanzil Uthmani text by Arabic phrase or reference. English translations use [Quran JSON](https://github.com/risan/quran-json). English Hadith number and keyword searches use [Hadith API](https://github.com/fawazahmed0/hadith-api) with edition-specific numbering. Check the source link for context.
+- **Urdu voice controls** in the practice player listen for one command using browser speech recognition (ur-PK). This can send audio to the browser provider. Typed commands are available without microphone access. Voice recognition depends on the browser, network and locale support.
+- **Tajweed Feedback** offers reference listening, temporary record-and-compare and self-review. Automatic grading is disabled pending qualified validation. The take clears on discard, passage change or leaving the page.
 
-## Quick start (Windows, PowerShell)
+Arabic reading, Arabic search, local ASR and SQLite work offline after setup. EveryAyah playback, English searches and optional online Surah labels require network access. Without optional labels the reader can navigate by number. Live microphone audio goes only to the loopback server and is not saved by the app. The anonymous token stays in the browser. Clearing browser storage can disconnect it from saved data. SQLite defaults to `data/local/noor.sqlite3` with 90 days of inactivity retention. Set DATABASE_URL for an alternate database and apply Alembic migrations before using PostgreSQL.
 
-Prerequisites: Python 3.11, Node.js 22 or later, Git. Docker Desktop is needed only for saved progress and preferences (PostgreSQL).
+## Fresh Windows setup
+
+The repository specifies Python 3.11 and Node.js 22 or later. The existing desktop environment uses a local Python 3.12 runtime and locally available compatible libraries. For a fresh checkout use the project versions.
 
 ```powershell
 py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
-Copy-Item .env.example .env          # local development values; never commit .env
-cd frontend; npm install; cd ..
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,ml]"
+Set-Location frontend
+npm install
+npm run build
+Set-Location ..
+.\.venv\Scripts\python.exe -m scripts.model_setup
 ```
 
-Run it (two terminals):
+Open [the local installer](http://127.0.0.1:5188/) and choose Install missing files. The model is [jonatasgrosman/wav2vec2-large-xlsr-53-arabic](https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-arabic) at revision `ae71c69fe9d7915f59ead525811e2e2b27e925b7`. Setup verifies the 1.26 GB safetensors weight against the registered digest. The Alafasy 1:1 diagnostic sample and Tanzil name metadata are optional. Stop the installer with Ctrl+C, then run Start-Noor.cmd. The launcher uses venv if present, otherwise .venv. The app refuses scripted recognition. Keep weights and audio out of Git.
 
-```powershell
-# terminal 1: backend, with the scripted provider (TEST MODE)
-$env:RECITATION_PROVIDER = "scripted"
-.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+## Checks
 
-# terminal 2: frontend
-cd frontend; npm run dev             # then open http://127.0.0.1:5173/
-```
-
-Without `RECITATION_PROVIDER`, there is no provider: the reader works and starting a recitation is refused with a clear message.
-
-Optional, for saved progress and preferences:
-
-```powershell
-docker compose up -d db
-.\.venv\Scripts\python.exe -m alembic -c backend/alembic.ini upgrade head
-```
-
-Full instructions, configuration, tests and tools: **`docs/DEVELOPER_GUIDE.md`**. How to use the app: **`docs/USER_MANUAL.md`**.
+From the root, with the Python environment activated and server running, run `python -m scripts.check_recitation --repeat 4` to replay the reference sample at its original pace. This measures first nonempty interim output and response delay from chunk readiness, excluding browser paint and microphone hardware. Repetitions of one recording cannot establish the SRS 85% held-out accuracy or 2.5 s end-to-end p95 requirements. For storage, search and stream boundaries run `python -m unittest backend.tests.test_study_local`. For frontend tests run `npm test` inside frontend. The broader backend suite uses pytest.
 
 ## Documentation map
 
