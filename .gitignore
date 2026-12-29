@@ -17,6 +17,9 @@ build/
 .env.*
 !.env.example
 
+# Local learner database
+data/local/
+
 # Data and model artifacts
 data/raw/
 data/interim/
@@ -55,3 +58,5 @@ ml/tests/fixtures/mualem_rows_*.json
 # Local artefacts
 *.lnk
 frontend/tsconfig.tsbuildinfo
+
+frontend/public/tanzil-aa0bf927.txt

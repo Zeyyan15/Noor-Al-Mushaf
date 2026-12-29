@@ -83,7 +83,7 @@ function TajweedBody({ state, testMode }: { state: TajweedState; testMode: boole
     return (
       <>
         <p className="tajweed-unavailable" role="note">
-          <strong>Not assessed.</strong> {report.reason}
+          <strong>Not assessed.</strong> {report.reason?.includes("TAJWEED_ASSESSMENT_APPROVAL") ? "Timing measurements require a qualified review before grading." : report.reason}
         </p>
         <NotAssessedList entries={notAssessed} />
       </>

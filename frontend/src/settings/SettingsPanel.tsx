@@ -25,7 +25,7 @@ export interface SettingsActions {
 }
 
 export const SAVING_EXPLANATION =
-  "If you turn on saving, this browser remembers where you stopped in each passage (the last word the server confirmed) and your display settings, on this project's server. No audio, transcript or recognition output is ever saved. A random key in this browser identifies your data; there is no account, so clearing this browser's data loses access and it cannot be recovered. Saved data is deleted automatically after 90 days without use.";
+  "If you turn on saving, this browser remembers where you stopped in each passage (the last word the server confirmed), your display settings, and any revision cards you choose to save on this device. No audio, transcript or recognition output is ever saved. A random key in this browser identifies your data; there is no account, so clearing this browser's data loses access and it cannot be recovered. Saved data is deleted automatically after 90 days without use.";
 
 export const PAUSE_EXPLANATION =
   "Pause saving stops new positions being saved but keeps what is already saved. Turn off and delete removes everything from the server.";

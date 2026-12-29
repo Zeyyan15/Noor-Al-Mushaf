@@ -24,7 +24,7 @@ export const AL_FATIHA_SURAH = 1;
 export const JUZ_30_FIRST_SURAH = 78;
 export const JUZ_30_LAST_SURAH = 114;
 
-export type PresetKey = "al-fatiha" | "juz-30" | `surah-${number}`;
+export type PresetKey = "al-fatiha" | "juz-30" | `surah-${number}` | `ayah-${number}-${number}`;
 
 export interface PassagePreset {
   key: PresetKey;

@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from backend.app.api.v1.study import router as study_router
 from backend.app.api.v1.content import router as content_router
 from backend.app.api.v1.errors import install_error_handlers
 from backend.app.api.v1.library import router as library_router
@@ -100,6 +101,7 @@ app.include_router(content_router)
 app.include_router(recitation_router)
 app.include_router(storage_router)
 app.include_router(library_router)
+app.include_router(study_router)
 
 
 @app.get("/health", tags=["system"])

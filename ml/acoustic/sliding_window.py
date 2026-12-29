@@ -40,6 +40,7 @@ class WindowInferenceError(RuntimeError):
 class WindowStep:
     posteriors: FramePosteriors | None  # None when no new frame is due yet
     window_samples: int  # length of the audio the model was run on (0 if not run)
+    preview: FramePosteriors | None = None  # revisable, never appended to tracker history
 
 
 class SlidingWindowCtc:
@@ -53,6 +54,7 @@ class SlidingWindowCtc:
         max_step_s: float = 0.0,
         clock: Callable[[], float] = time.perf_counter,
         origin_samples: int = 0,
+        lookahead_ms: int = 0,
     ) -> None:
         if not left_context_s >= 0:
             raise ValueError("left_context_s must be >= 0")
@@ -72,6 +74,9 @@ class SlidingWindowCtc:
         self._max_step = max(self._min_step, int(round(max_step_s * SAMPLE_RATE_HZ)))
         self._step = self._min_step
         self._clock = clock
+        if not 0 <= lookahead_ms <= left_context_s * 1000:
+            raise ValueError("lookahead must fit inside the acoustic context")
+        self._delay = round(lookahead_ms / model.info.frame_shift_ms)
         self._pending = 0
         self.buffer = np.zeros(0, dtype=np.int16)
         # A window opened mid-session (after a provider timeout) continues the session's
@@ -95,19 +100,22 @@ class SlidingWindowCtc:
         shift_ms = self._model.info.frame_shift_ms
         self.emitted_frames = int(self.total_samples // (SAMPLE_RATE_HZ * shift_ms / 1000.0))
 
-    def push(self, new: np.ndarray) -> WindowStep:
+    def push(self, new: np.ndarray, *, final: bool = False) -> WindowStep:
         """Add ``new`` int16 samples; run the model if a new frame is due."""
         self._pending += int(new.size)
         keep = self._context + self._pending
         window = np.concatenate([self.buffer, new])[-keep:] if keep else new[:0]
         self.buffer = window
         self.total_samples += int(new.size)
-        if self._pending < self._step:
+        if not final and self._pending < self._step:
             return WindowStep(None, 0)  # wait for more audio (bounded: one step)
         shift_ms = self._model.info.frame_shift_ms
         expected_total = int(self.total_samples // (SAMPLE_RATE_HZ * shift_ms / 1000.0))
-        due = expected_total - self.emitted_frames
-        if due <= 0:
+        # Boundary phonemes are unstable. Show a revisable full-window decode now,
+        # but only commit each frame once it has some right-hand acoustic context.
+        delay = 0 if final else self._delay
+        due = expected_total - delay - self.emitted_frames
+        if due <= 0 or (final and window.size < 400):
             return WindowStep(None, 0)
         started = self._clock()
         try:
@@ -117,17 +125,29 @@ class SlidingWindowCtc:
         self._adapt(self._clock() - started, self._pending)
         if rows.ndim != 2 or rows.shape[0] == 0 or not np.all(np.isfinite(rows)):
             raise WindowInferenceError("unusable model output")
+        preview = None
+        if self._delay:
+            preview, _ = map_log_probs(self._mapping, rows, frame_shift_ms=shift_ms,
+                                       start_ms=max(0, round((expected_total-len(rows))*shift_ms)))
+            if delay:
+                rows = rows[:-delay]
         take = min(due, rows.shape[0])
-        start_ms = int(round((expected_total - take) * shift_ms))
+        if not take:
+            return WindowStep(None, int(window.size), preview)
+        start_ms = int(round((expected_total - delay - take) * shift_ms))
         try:
             posteriors, _ = map_log_probs(
                 self._mapping, rows[-take:], frame_shift_ms=shift_ms, start_ms=start_ms
             )
         except Exception as exc:
             raise WindowInferenceError(type(exc).__name__) from None
-        self.emitted_frames = expected_total
+        self.emitted_frames = expected_total - delay
         self._pending = 0
-        return WindowStep(posteriors, int(window.size))
+        return WindowStep(posteriors, int(window.size), preview)
+
+    def finish(self) -> WindowStep:
+        """Process the remaining real samples once at a pause or an end boundary."""
+        return self.push(np.empty(0, dtype=np.int16), final=True)
 
     @property
     def step_s(self) -> float:

@@ -82,6 +82,7 @@ class StreamingSettings:
     # gap (read as a pause); no position is ever confirmed from it.
     catch_up_after_s: float = 0.0
     catch_up_until_s: float = 0.0
+    lookahead_ms: int = 0
 
     def __post_init__(self) -> None:
         for name in (
@@ -252,6 +253,24 @@ class CtcModelProvider:
         with self._lock:
             return len(self._streams)
 
+    def finish(self, handle: _CtcStream, sequence: int) -> RecognitionResult | None:
+        if handle.closed or handle.window is None or not self.settings.lookahead_ms:
+            return None
+        started = time.perf_counter()
+        step = handle.window.finish()
+        if step.posteriors is None:
+            return None
+        return RecognitionResult(
+            provider_id=self._info.provider_id,
+            provider_kind=self._info.kind,
+            provider_version=self._info.version,
+            sequence_number=sequence,
+            status=RecognitionStatus.OK,
+            timings=RecognitionTimings(inference_ms=(time.perf_counter() - started) * 1000),
+            frame_posteriors=step.posteriors,
+            preview_frames=step.preview,
+        )
+
     def process(self, handle: _CtcStream, chunk: AudioChunk) -> RecognitionResult:
         started = time.perf_counter()
         model = self._model
@@ -283,6 +302,7 @@ class CtcModelProvider:
                 self._mapping,
                 left_context_s=self.settings.left_context_s,
                 min_step_s=self.settings.min_step_s,
+                lookahead_ms=self.settings.lookahead_ms,
                 max_step_s=self.settings.max_step_s,
                 # Continue the session timeline (a stream reopened after a timeout
                 # starts at this chunk, not at 0).
@@ -304,4 +324,5 @@ class CtcModelProvider:
             step = handle.window.push(new)
         except WindowInferenceError:  # never log or echo the audio
             return result(RecognitionStatus.ERROR, error_code=ErrorCode.RECOGNITION_FAILED)
-        return result(RecognitionStatus.OK, frame_posteriors=step.posteriors)
+        return result(RecognitionStatus.OK, frame_posteriors=step.posteriors,
+                      preview_frames=step.preview)

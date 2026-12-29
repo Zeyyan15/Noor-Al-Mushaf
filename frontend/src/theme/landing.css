@@ -1,0 +1,72 @@
+.welcome {
+  --gold:#f4ce86;
+  background:radial-gradient(ellipse 53% 34% at 50% 86%, #ffe3ad 0%,#f8b882 25%,#c58c7e 47%,#37707a66 83%,transparent),
+    linear-gradient(#071e2c 0%,#0a3445 45%,#296270 64%,#d28c76 85%,#122c38);
+  position:relative;isolation:isolate;overflow:hidden;min-height:max(100svh,590px);
+  color:#fffaf0;display:grid;justify-items:center;
+  font-family:var(--font-ui);text-align:center;
+}
+.welcome-nav {position:absolute;top:0;width:100%;padding:clamp(1rem,4vh,2.7rem) clamp(1.2rem,5vw,5rem);display:flex;align-items:center;justify-content:space-between;z-index:2}
+.welcome-nav div,.welcome-nav a,.start-links a,.motion-toggle {display:inline-flex;align-items:center;justify-content:center;gap:.65rem}
+.welcome-nav div{font:600 clamp(18px,1.65vw,24px) var(--font-display);letter-spacing:-.03em}
+.welcome .brand-mark{width:36px;height:36px;stroke:var(--gold);fill:none;flex-shrink:0}
+.welcome .brand-mark circle{fill:var(--gold)}
+.welcome a{text-decoration:none;color:inherit}
+.welcome-nav a{font-size:14px;letter-spacing:.01em;font-weight:500;padding:.6rem 1rem;border-radius:30px;border:1px solid #f1e9d84a;transition:.25s}
+.welcome-nav a:hover,.start-links a:hover{background:#ffffff1c;transform:translateY(-3px);border-color:#fff7d6}
+.welcome-nav a span{font-size:1.2em;color:var(--gold)}
+.invitation {position:relative;margin:0 auto;padding:0 15px;align-self:start;margin-top:clamp(83px,15svh,240px);z-index:1}
+.invitation>*{animation:rise .85s cubic-bezier(.17,.6,.3,1) both}
+.invitation .ornament {display:flex;align-items:center;justify-content:center;gap:12px}
+.ornament .brand-mark{width:26px;height:26px;animation:orbit 60s infinite linear}
+.ornament span{width:65px;height:1px;background:linear-gradient(90deg,transparent,#efcb88)}
+.ornament span:last-child{transform:rotate(180deg)}
+.invitation h1{font:normal clamp(60px,min(8.7vw,11.4svh),136px)/.98 Georgia,"Times New Roman",serif;letter-spacing:-.052em;margin:.19em 0 .27em;animation-delay:.1s}
+.invitation h1 em{font-weight:400;color:#f9da9f;letter-spacing:-.048em}
+.invitation p{font-size:clamp(16px,1.34vw,21px);line-height:1.5;margin:0 auto;color:#e2eef0;font-weight:400;animation-delay:.23s}
+.start-links{margin-top:clamp(20px,3.7vh,44px);display:flex;justify-content:center;gap:14px;animation-delay:.32s}
+.start-links a{font-size:16px;line-height:1.2;font-weight:600;padding:1.05em 1.65em;border-radius:50px;transition:.25s;background:#0a283dae;border:1px solid #e9efef75;box-shadow:0 5px 16px #001d3020}
+.start-links a:first-child{background:#f6d491;color:#0b2a36;border-color:#ffdf9f}
+.start-links a:first-child:hover{background:#ffe4ac;box-shadow:0 8px 25px #ffdea329}
+.horizon{position:absolute;width:100%;height:53%;bottom:-1px;left:0;pointer-events:none}
+.welcome .horizon {z-index:-1;animation:reveal 1.2s ease-out both}
+.sky{position:absolute;inset:0;z-index:-2;pointer-events:none}
+.sky i{position:absolute;width:2px;height:2px;border-radius:100%;background:#fff4ca88;animation:shimmer 5s infinite ease-in-out}
+.sky i:nth-child(9n){width:8px;height:8px;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);background:#ffdfa2}
+.sky i:nth-child(5n){box-shadow:0 0 7px 2px #f8e6ae61}
+.crescent{width:clamp(54px,6.4vw,100px);aspect-ratio:1;right:15%;top:20%;position:absolute;filter:drop-shadow(0 0 28px #ffc7737a);animation:drift 11s ease-in-out infinite alternate}
+.crescent:before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,#fffce0,#f5c581);border-radius:50%;mask-image:radial-gradient(circle at 67% 29%,transparent 46%,black 47%)}
+.bird-flight{animation:soar 23s ease-in-out infinite alternate}
+.horizon g[fill="#ffe4a8"] rect{animation:shimmer 3.6s ease-in-out infinite}
+.motion-toggle{position:absolute;right:3vw;bottom:3vh;border:0;background:transparent;color:#f8ebd6;cursor:pointer;padding:10px;font-size:12px;opacity:.85}
+.welcome.still *{animation-play-state:paused!important}
+.welcome.still .invitation>*,.welcome.still .horizon{opacity:1;animation:none}
+@keyframes rise{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:none}}
+@keyframes reveal{from{opacity:.2;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes shimmer{0%,100%{opacity:.22}50%{opacity:1}}
+@keyframes orbit{to{transform:rotate(360deg)}}
+@keyframes soar{to{transform:translate(110px,-60px)}}
+@keyframes drift{to{transform:translate(-5px,-13px)}}
+@media(max-width:900px){
+ .welcome .horizon{height:45%}
+ .invitation{margin-top:max(86px,15svh)}
+ .crescent{right:9%;top:19%}
+ .start-links a{font-size:15px}
+}
+@media(max-width:570px){
+ .welcome-nav{padding:20px 14px}
+ .welcome-nav div{font-size:17px;gap:6px}
+ .welcome-nav .brand-mark{width:26px;height:26px}
+ .welcome-nav a{font-size:12px;padding:8px 10px;gap:6px}
+ .invitation{margin-top:max(108px,19svh);padding:0 8px}
+ .invitation h1{font-size:clamp(44px,min(13vw,8.2svh),68px);margin:.38em 0}
+ .invitation p{max-width:260px;font-size:16px}
+ .start-links{gap:9px}
+ .start-links a{padding:14px 15px;font-size:14px;gap:6px}
+ .start-links .icon{width:16px}
+ .welcome .horizon{width:125%;left:-12.5%;height:36%}
+ .crescent{top:12%;width:36px}
+ .motion-toggle{font-size:0;bottom:10px}
+}
+@media (max-height:590px) and (min-width:571px){.welcome .horizon{height:44%}.invitation{margin-top:74px}.invitation h1{font-size:54px}}
+@media(prefers-reduced-motion: reduce){.welcome *,.app-root *{animation:none!important;transition:none!important;scroll-behavior:auto!important}.motion-toggle{display:none}}

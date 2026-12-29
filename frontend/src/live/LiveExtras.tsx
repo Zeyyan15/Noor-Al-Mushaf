@@ -38,8 +38,8 @@ export function InputLevel({ snapshot }: { snapshot: RecitationSnapshot }) {
       </div>
       {quiet ? <p className="input-level-hint">Very quiet. Move closer to the microphone or speak a little louder.</p> : null}
       {snapshot.heard ? (
-        <p className="input-level-heard">
-          <span className="muted small">Model heard (raw letters, not checked): </span>
+        <p className="input-level-heard" title="Model heard (raw letters, not checked)">
+          <span className="muted small">Live transcript · may change</span>
           <span lang="ar" dir="rtl" className="activity-ar">
             {snapshot.heard}
           </span>

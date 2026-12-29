@@ -30,7 +30,7 @@ const browserFetch: HttpFetch = (input, init) => fetch(input, init);
 const PHASE_LABELS: Record<RecitationPhase, string> = {
   idle: "Not recording",
   starting: "Starting a session…",
-  recording: "Recording and sending audio to the server",
+  recording: "Listening",
   paused: "Paused: the microphone is off",
   resuming: "Reopening the microphone…",
   stopping: "Sending the last audio and ending the session…",
@@ -114,7 +114,7 @@ export function RecitationView({ snapshot, passageId, onStart, onPause, onResume
     <section className="recitation-panel" aria-labelledby="recitation-panel-title">
       <h2 id="recitation-panel-title">Recitation session</h2>
       <p className="recitation-note">
-        Sends your microphone audio to this app's own server in 0.5 s chunks. Audio is processed in memory and is
+        Your microphone audio is processed locally in memory and is
         never saved. The last confirmed word is highlighted in the Quran text below.
       </p>
       {passageId === null ? (
@@ -130,10 +130,6 @@ export function RecitationView({ snapshot, passageId, onStart, onPause, onResume
             recitation, so the positions below say nothing about how you recited.
           </p>
         </div>
-      ) : disclosure ? (
-        <p className="recitation-disclosure" role="note">
-          {disclosure}
-        </p>
       ) : null}
       <p className={`recitation-state recitation-state-${phase}`} role="status" aria-live="polite">
         {PHASE_LABELS[phase]}
@@ -176,6 +172,8 @@ export function RecitationView({ snapshot, passageId, onStart, onPause, onResume
           </button>
         ) : null}
       </div>
+      {latestStatus ? <p className="recitation-status-explanation">{STATUS_EXPLANATIONS[latestStatus]}</p> : null}
+      <details className="signal-details"><summary>Connection details</summary>
       <dl className="recitation-counts">
         <div>
           <dt>Captured</dt>
@@ -202,7 +200,7 @@ export function RecitationView({ snapshot, passageId, onStart, onPause, onResume
         <dl className="recitation-live" aria-label="Live recitation details">
           <div>
             <dt>Recognition mode</dt>
-            <dd>{testMode ? "TEST MODE (scripted, not speech recognition)" : (disclosure ?? session.provider.kind)}</dd>
+            <dd>{testMode ? "TEST MODE (scripted, not speech recognition)" : (session.provider.provider_id==="ctc-baseline" ? "Arabic speech recognition. Word positions can be inaccurate." : disclosure ?? session.provider.kind)}</dd>
           </div>
           <div>
             <dt>Microphone</dt>
@@ -247,7 +245,8 @@ export function RecitationView({ snapshot, passageId, onStart, onPause, onResume
           Last rejected chunk {lastRejection.sequence}: {lastRejection.message} ({lastRejection.errorCode})
         </p>
       ) : null}
-      {session ? <TajweedPanel state={tajweed} testMode={testMode} /> : null}
+      </details>
+      {testMode || (tajweed.kind==="ok" && tajweed.report.available) ? <TajweedPanel state={tajweed} testMode={testMode}/> : null}
       {session && stats.ended && (phase === "idle" || phase === "failed") ? (
         <SessionSummary stats={stats} mistakes={mistakes} tajweed={tajweed} testMode={testMode} />
       ) : null}
@@ -262,6 +261,7 @@ export const RECONNECTING_MESSAGE =
 export interface RecitationPanelProps {
   /** The passage currently displayed by the reader, or null. */
   passageId: PassageId | null;
+  resumePosition?: number;
   fetchImpl?: HttpFetch;
   createEnvironment?: () => AudioEnvironment;
   options?: RecitationOptions;
@@ -271,6 +271,7 @@ export interface RecitationPanelProps {
 
 export default function RecitationPanel({
   passageId,
+  resumePosition,
   fetchImpl = browserFetch,
   createEnvironment = createBrowserAudioEnvironment,
   options,
@@ -284,7 +285,7 @@ export default function RecitationPanel({
 
   const controller = useCallback((): RecitationController => {
     if (!controllerRef.current) {
-      controllerRef.current = new RecitationController(createEnvironment, fetchImpl, setSnapshot, options);
+      controllerRef.current = new RecitationController(createEnvironment, fetchImpl, setSnapshot, { ...options, requireReal: true });
     }
     return controllerRef.current;
   }, [createEnvironment, fetchImpl, options]);
@@ -307,7 +308,7 @@ export default function RecitationPanel({
       snapshot={snapshot}
       passageId={passageId}
       onStart={() => {
-        if (passageId !== null) void controller().start(passageId);
+        if (passageId !== null) void controller().start(passageId, resumePosition);
       }}
       onPause={() => controllerRef.current?.pause()}
       onResume={() => controllerRef.current?.resume()}

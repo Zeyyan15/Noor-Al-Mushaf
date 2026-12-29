@@ -20,6 +20,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 
+import { withNames } from "./studyTools.ts";
 import type { PassageId } from "../api/contracts.ts";
 import { ApiError, fetchPassage, fetchSurahs, type FetchLike } from "../api/client.ts";
 import {
@@ -133,7 +134,12 @@ export default function QuranReader({
     surahAbort.current = controller;
     dispatch({ type: "surahs/loading" });
     fetchSurahs(fetchImpl, controller.signal)
-      .then((data) => dispatch({ type: "surahs/loaded", data }))
+      .then(async (data) => {
+        dispatch({ type: "surahs/loaded", data });
+        const rows = await withNames(data.surahs);
+        if (rows !== data.surahs && !controller.signal.aborted)
+          dispatch({ type: "surahs/loaded", data: { ...data, surahs: rows } });
+      })
       .catch((error: unknown) => {
         if (!isAbort(error)) dispatch({ type: "surahs/failed", message: describeLoadError(error) });
       });
@@ -177,10 +183,19 @@ export default function QuranReader({
       (p) => p.passageId === openRequest.passageId,
     );
     if (preset) selectPreset(preset);
+    else {
+      const m = /^([0-9]+):([0-9]+)-([0-9]+):([0-9]+)$/.exec(openRequest.passageId);
+      const surah = m && surahData.find(s => s.surah_number === Number(m[1]));
+      if (m && surah && m[1] === m[3] && +m[2] > 0 && +m[2] <= +m[4] && +m[4] <= surah.ayah_count) {
+        selectPreset({ key: `ayah-${surah.surah_number}-${Number(m[2])}`, label: "Surah " + m[1] + " · Ayah " + m[2],
+          description: openRequest.passageId, passageId: openRequest.passageId, ayahCount: +m[4]-Number(m[2])+1,
+          recitable:surah.in_mvp_scope, surahNumbers:[surah.surah_number] });
+      }
+    }
   }, [openRequest, surahData, selectPreset]);
 
   // A8: keep a newly confirmed word in view (live mode only; never scrolls on held or ended).
-  const live = tracking?.highlight?.mode === "live" ? tracking.highlight : null;
+  const live = tracking?.highlight?.mode !== "ended" ? tracking?.highlight : null;
   const livePassage = live?.passageId ?? null;
   const livePosition = live?.position ?? null;
   useEffect(() => {
@@ -188,7 +203,10 @@ export default function QuranReader({
     const element = document.querySelector(
       `.passage[data-passage-id="${livePassage}"] [data-passage-word-index="${livePosition}"]`,
     );
-    element?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    if (!element?.getClientRects().length) return;
+    const rect = element.getBoundingClientRect();
+    if (rect.top < 95 || rect.bottom > window.innerHeight-40)
+      element.scrollIntoView?.({block:"center",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
   }, [livePassage, livePosition]);
 
   return (
@@ -456,6 +474,7 @@ export function TrackingBar({ tracking }: { tracking: TrackingSummary }) {
     <div className={`tracking-bar tracking-bar-${mode}`} role="status" aria-live="polite">
       {tracking.testMode ? <span className="tracking-test-mode">TEST MODE: scripted, not speech recognition</span> : null}
       <span className="tracking-text">{trackingLine(tracking)}</span>
+      <span className="guide-key"><i/> Confirmed <i/> Listening</span>
       {tracking.highlight ? <span className="tracking-word">{tracking.highlight.wordId}</span> : null}
     </div>
   );
@@ -665,7 +684,10 @@ export function PassageDisplay({ label, view, tracking = null, savedPosition = n
       </header>
       {saved ? <SavedBanner saved={saved} /> : null}
       {tracking ? <TrackingBar tracking={tracking} /> : null}
-      {tracking ? <MistakeList marks={marks} words={words} testMode={tracking.testMode} /> : null}
+      {tracking && marks.length>0 && <details className="session-notes">
+        <summary>Review {marks.length} observations</summary>
+        <MistakeList marks={marks} words={words} testMode={tracking.testMode} />
+      </details>}
       {view.groups.map((group) => (
         <SurahSection
           key={group.surahNumber}

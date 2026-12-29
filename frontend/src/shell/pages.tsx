@@ -103,8 +103,7 @@ export function Dashboard({ saving, savedItems, history, recording, currentPassa
           <p className="hero-greeting">As-salamu alaykum</p>
           <h2>Welcome to Noor-Al-Mushaf</h2>
           <p>
-            Choose a passage, recite aloud, and follow the word the server has confirmed. Uncertain moments are shown
-            as uncertain: the highlight never guesses.
+            Read at your own pace, listen to a reciter, or follow the highlighted words as you recite aloud.
           </p>
           <div className="hero-actions">
             <button type="button" className="btn btn-primary" onClick={() => onNavigate("live")}>
@@ -179,25 +178,21 @@ export function Dashboard({ saving, savedItems, history, recording, currentPassa
         )}
       </Card>
 
-      <Card title="Tajweed checks in this version" icon="tajweed" action={<a className="card-link" href="#/tajweed">Details</a>}>
-        <ul className="scope-list compact">
-          {TAJWEED_SCOPE.map((s) => (
-            <li key={s.rule} className={`scope-${s.status}`}>
-              <span className="scope-dot" aria-hidden="true" />
-              <span className="scope-name">{s.name}</span>
-              <span className="scope-status">{SCOPE_STATUS[s.status]}</span>
-            </li>
-          ))}
-        </ul>
+      <Card title="Listen & learn" icon="library">
+        <p className="card-lead">Choose a reciter and repeat each ayah at your own speed.</p>
+        <a className="btn btn-ghost" href="#/library">Listen by ayah</a>
       </Card>
-
+      <Card title="Memorization" icon="memorize">
+        <p className="card-lead">Hide the text, recall an ayah and schedule your next review.</p>
+        <a className="btn btn-ghost" href="#/memorize">Start practice</a>
+      </Card>
       <Card title="Shortcuts">
         <div className="shortcuts">
           {(
             [
-              ["reader", "Read a Surah"],
+              ["search", "Quran & Hadith"],
               ["live", "Recite with highlighting"],
-              ["tajweed", "Supported Tajweed rules"],
+              ["tajweed", "Practise Madd muttasil"],
               ["settings", "Text size and theme"],
             ] as const
           ).map(([r, label]) => (
@@ -212,7 +207,7 @@ export function Dashboard({ saving, savedItems, history, recording, currentPassa
   );
 }
 
-const SCOPE_STATUS = { checked: "Checked", style: "With a chosen style", off: "Not assessed" } as const;
+const SCOPE_STATUS = { checked: "Practice", style: "By style", off: "Teacher review" } as const;
 
 export function SessionList({ history }: { history: readonly SessionRecord[] }) {
   return (
@@ -322,8 +317,7 @@ export function ProgressPage({
         ) : (
           <EmptyState title="No Tajweed results">
             <p>
-              Tajweed checks run only with real speech recognition and when the server has the check turned on. TEST
-              MODE sessions are never assessed.
+              Automated grading is off. Open Tajweed Feedback to practise with a reference recording.
             </p>
           </EmptyState>
         )}
@@ -357,8 +351,8 @@ export function TajweedPage({
 
   return (
     <div className="page-grid tajweed">
-      <Card title="What this version checks" icon="tajweed" className="wide">
-        <p className="card-lead">{PROTOTYPE_NOTE}</p>
+      <Card title="Tajweed practice guide" icon="tajweed" className="wide">
+        <p className="card-lead">Use these practice notes alongside a qualified teacher. Speech tracking alone does not establish correct Tajweed.</p>
         <ul className="scope-list">
           {TAJWEED_SCOPE.map((s) => (
             <li key={s.rule} className={`scope-${s.status}`}>
@@ -381,7 +375,7 @@ export function TajweedPage({
             <p>
               {testMode
                 ? "TEST MODE does not listen to your recitation, so nothing is assessed."
-                : "Pause or stop a recitation session to load the Tajweed check for the words recited so far."}
+                : "Automatic grading is off. Use the reference recording above to practise."}
             </p>
           </EmptyState>
         ) : state.kind === "loading" ? (
@@ -392,7 +386,7 @@ export function TajweedPage({
           </p>
         ) : !state.report.available ? (
           <EmptyState title="Not assessed">
-            <p>{state.report.reason}</p>
+            <p>{state.report.reason?.includes("TAJWEED_ASSESSMENT_APPROVAL") ? "Automatic grading is off pending a qualified review of the timing measurements." : state.report.reason}</p>
           </EmptyState>
         ) : results.length === 0 ? (
           <EmptyState title="No checked rule reached yet">
@@ -503,8 +497,8 @@ export function LiveStatusCard({
         </span>
         {kind === "SCRIPTED" ? <span className="tag tag-test">TEST MODE · scripted</span> : null}
         {kind === "TEMPORARY_BASELINE" ? (
-          <span className="tag tag-real" title="Real speech recognition (research baseline). Not validated: positions may be wrong.">
-            Real speech recognition · not validated
+          <span className="tag tag-real" title="Recognition can make mistakes. Follow the highlight only when it matches your reading.">
+            Arabic speech recognition
           </span>
         ) : null}
       </div>

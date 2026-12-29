@@ -62,7 +62,7 @@ class Base(DeclarativeBase):
 class AnonymousClient(Base):
     __tablename__ = "anonymous_clients"
 
-    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), Identity(always=True), primary_key=True)
     token_hash: Mapped[bytes] = mapped_column(LargeBinary, nullable=False, unique=True)
     progress_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
@@ -109,6 +109,21 @@ class ReadingProgress(Base):
 
     __table_args__ = (
         CheckConstraint("last_valid_position >= 0", name="position_non_negative"),
-        CheckConstraint(f"passage_id ~ '{PASSAGE_ID_REGEX}'", name="passage_id_format"),
-        CheckConstraint(f"last_valid_word_id ~ '{WORD_ID_REGEX}'", name="word_id_format"),
+        CheckConstraint(f"passage_id ~ '{PASSAGE_ID_REGEX}'", name="passage_id_format").ddl_if(dialect="postgresql"),
+        CheckConstraint(f"passage_id REGEXP '{PASSAGE_ID_REGEX}'", name="passage_id_sqlite").ddl_if(dialect="sqlite"),
+        CheckConstraint(f"last_valid_word_id ~ '{WORD_ID_REGEX}'", name="word_id_format").ddl_if(dialect="postgresql"),
+        CheckConstraint(f"last_valid_word_id REGEXP '{WORD_ID_REGEX}'", name="word_id_sqlite").ddl_if(dialect="sqlite"),
     )
+
+
+class Revision(Base):
+    """Self-reported recall, kept separate from ASR observations."""
+    __tablename__ = "revisions"
+    client_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("anonymous_clients.id", ondelete="CASCADE"), primary_key=True
+    )
+    ayah: Mapped[str] = mapped_column(String(8), primary_key=True)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False)
+    streak: Mapped[int] = mapped_column(Integer, nullable=False)
+    reviewed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    next_review: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

@@ -143,11 +143,11 @@ async function call<T>(
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
-export function createSession(fetchImpl: HttpFetch, passageId: PassageId): Promise<ApiOutcome<SessionResponse>> {
+export function createSession(fetchImpl: HttpFetch, passageId: PassageId, resumePosition?: number): Promise<ApiOutcome<SessionResponse>> {
   return call(
     fetchImpl,
     sessionsUrl(),
-    { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ passage_id: passageId }) },
+    { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ passage_id: passageId, resume_from_position: resumePosition }) },
     201,
     isSessionResponse,
   );

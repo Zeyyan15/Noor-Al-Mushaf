@@ -4,7 +4,7 @@ import type { PassageId } from "./api/contracts.ts";
 import MicCapturePanel from "./audio/MicCapturePanel.tsx";
 import "./audio/audio.css";
 import RecitationLibrary, { ReferencePlayer, type ReferenceChoice } from "./library/RecitationLibrary.tsx";
-import { ActivityLog, InputLevel, PipelineStages } from "./live/LiveExtras.tsx";
+import { InputLevel } from "./live/LiveExtras.tsx";
 import { AL_FATIHA_SURAH, JUZ_30_FIRST_SURAH, JUZ_30_LAST_SURAH } from "./reader/passageModel.ts";
 import QuranReader, { type OpenRequest, type SavedPosition } from "./reader/QuranReader.tsx";
 import "./reader/reader.css";
@@ -41,6 +41,12 @@ import {
   type ThemeChoice,
 } from "./shell/shellModel.ts";
 import "./theme/theme.css";
+import { Practice, ReferenceAyah } from "./reader/Practice.tsx";
+import type { QARIS } from "./reader/studyTools.ts";
+import { previewOffset } from "./reader/wordGuide.ts";
+import { Lookup } from "./reader/Lookup.tsx";
+import "./theme/study.css";
+import "./theme/guide.css";
 
 const browserHttp = (input: string, init?: RequestInit) => fetch(input, init);
 const hasWindow = typeof window !== "undefined";
@@ -86,6 +92,12 @@ export default function App() {
   const navigate = useCallback((r: Route) => {
     setRoute(r);
     if (hasWindow && window.location.hash !== routeHash(r)) window.location.hash = routeHash(r);
+  }, []);
+  const [studyRef, setStudyRef] = useState(() => hasWindow ? window.location.hash.split("/")[2] ?? "" : "");
+  useEffect(() => {
+    const update = () => setStudyRef(window.location.hash.split("/")[2] ?? "");
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
   }, []);
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -142,6 +154,26 @@ export default function App() {
   const realAsr = snapshot.session?.provider.kind === "TEMPORARY_BASELINE";
   // The confirmed word's canonical text, read from the reader's own rendering.
   const confirmedWordId = tracking?.highlight?.wordId ?? null;
+  const anchor = tracking?.highlight?.position ?? -1;
+  const interim = tracking && snapshot.phase==="recording" && snapshot.latestStatus!=="OFF_PASSAGE"
+    ? snapshot.lastUpdate?.interim_text : null;
+  useEffect(() => {
+    if (route!=="live" || !passageId || !interim) return;
+    const passage = document.querySelector('.passage[data-passage-id="'+passageId+'"]');
+    if (!passage) return;
+    const upcoming: HTMLElement[] = [];
+    for(let index=anchor+1; index<=anchor+4; index++) {
+      const word = passage.querySelector<HTMLElement>('[data-passage-word-index="'+index+'"]');
+      if (!word) break;
+      upcoming.push(word);
+    }
+    const offset = previewOffset(interim,upcoming.map(word=>word.textContent??""));
+    if (offset===null) return;
+    const candidate = upcoming[offset];
+    candidate.dataset.preview="true";
+    const cancel=window.setTimeout(()=>{delete candidate.dataset.preview;},1500);
+    return ()=>{window.clearTimeout(cancel);delete candidate.dataset.preview;};
+  }, [route,passageId,anchor,interim,snapshot.lastUpdate?.sequence_number]);
   const [currentWord, setCurrentWord] = useState<{ wordId: string; text: string } | null>(null);
   useEffect(() => {
     if (confirmedWordId === null) {
@@ -202,6 +234,16 @@ export default function App() {
 
   const [openRequest, setOpenRequest] = useState<OpenRequest | null>(null);
   const nonce = useRef(0);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const visitedLive = useRef(false);
+  useEffect(() => {
+    if (route !== "live" || visitedLive.current) return;
+    visitedLive.current = true;
+    if (!passageId && !openRequest) {
+      setOpenRequest({ passageId: "1:1-1:7", nonce: ++nonce.current });
+    }
+  }, [route, passageId, openRequest]);
+  useEffect(() => { setPickerOpen(false); }, [route, passageId]);
   const openPassage = useCallback(
     (id: string, target: Route = "reader") => {
       nonce.current += 1;
@@ -212,11 +254,10 @@ export default function App() {
   );
   // D-057: the expert recording chosen in the Recitation Library as a practice reference.
   const [reference, setReference] = useState<ReferenceChoice | null>(null);
+  const [qari, setQari] = useState<keyof typeof QARIS>("Alafasy_128kbps");
+  const referenceId = confirmedWordId?.split(":").slice(0,2).join(":") ?? passageId?.split("-")[0];
   const recitable = isRecitablePassage(passageId);
   const referenceHere = reference !== null && passageSurahs(passageId).includes(reference.surah);
-  const wordText = (wordId: string): string | null =>
-    document.querySelector(`.passage [data-word-id="${wordId}"]`)?.textContent ?? null;
-
   const saved = controller.savedFor(passageId);
   const savedPosition: SavedPosition | null = saved
     ? { passageId: saved.passage_id, position: saved.last_valid_position, wordId: saved.last_valid_word_id, savedAt: saved.saved_at }
@@ -284,6 +325,7 @@ export default function App() {
   const setSize = (i: number) =>
     actions.setPreferences({ ...storageSnap.preferences, textSize: TEXT_SIZES[Math.max(0, Math.min(TEXT_SIZES.length - 1, i))] });
 
+  const requestedRef = /^[1-9][0-9]{0,2}:[1-9][0-9]{0,2}$/.test(studyRef) ? studyRef : (passageId?.split("-")[0] ?? "1:1");
   const readerVisible = route === "reader" || route === "live";
 
   return (
@@ -316,12 +358,17 @@ export default function App() {
             onOpenPassage={openPassage}
           />
         ) : null}
+        {route === "search" ? <Lookup open={openPassage} /> : null}
+        {route === "memorize" || route === "library" || route === "tajweed" ? (
+          <Practice qari={qari} setQari={setQari} key={route+requestedRef} mode={route} initial={requestedRef} saving={storageSnap.saving==="on"} live={recording.micLive} open={openPassage}/>
+        ) : null}
         {route === "library" ? (
+          <details className="archive"><summary>Local Muaalem recordings</summary>
           <RecitationLibrary
             reference={reference}
             onUseReference={setReference}
             onPractise={(id) => openPassage(id, "live")}
-          />
+          /></details>
         ) : null}
         {route === "tajweed" ? <TajweedPage snapshot={snapshot} onShowWord={showWord} /> : null}
         {route === "progress" ? (
@@ -343,18 +390,6 @@ export default function App() {
                 <ThemeSwitcher theme={theme} onChange={chooseTheme} />
               </div>
             </Card>
-            <Card title="Recitation" icon="live">
-              <div className="setting-row">
-                <div>
-                  <p className="setting-name">Recitation style (madd munfasil)</p>
-                  <p className="setting-help">
-                    Not available in this version: the server does not yet accept a style per session, so madd
-                    munfasil is not assessed.
-                  </p>
-                </div>
-                <span className="tag">Unavailable</span>
-              </div>
-            </Card>
             <Card title="Reading and saving" icon="reader" className="wide">
               <SettingsPanel snapshot={storageSnap} actions={actions} />
             </Card>
@@ -367,10 +402,10 @@ export default function App() {
 
         <div className={`stage stage-${route}`}>
           <section className="live-console" hidden={route !== "live"} aria-label="Recitation controls">
-            <LiveStatusCard recording={recording} snapshot={snapshot} currentWord={currentWord} />
+            <LiveStatusCard recording={recitable && recording.key==="ready" ? {...recording, detail:"Press Start recitation and read aloud at your usual pace."} : recording} snapshot={snapshot} currentWord={currentWord} />
             <div className="card live-meter">
               <InputLevel snapshot={snapshot} />
-              <PipelineStages snapshot={snapshot} />
+
             </div>
             {passageId !== null && !recitable ? (
               <div className="notice" role="note">
@@ -378,7 +413,7 @@ export default function App() {
                 recording exists, listened to in the Recitation Library.
               </div>
             ) : null}
-            <RecitationPanel passageId={recitable ? passageId : null} onSnapshot={setSnapshot} />
+            <RecitationPanel resumePosition={savedPosition?.position} passageId={recitable ? passageId : null} onSnapshot={setSnapshot} />
             <section className="card reference-card" aria-label="Reference recitation">
               <div className="card-head">
                 <h2>Reference recitation</h2>
@@ -386,7 +421,9 @@ export default function App() {
                   {reference ? "Change" : "Choose a Qari"}
                 </button>
               </div>
-              {reference && referenceHere ? (
+              {route !== "live" ? null : recording.micLive || snapshot.phase === "starting" || snapshot.phase === "resuming" ? (
+                <p>Pause your recitation to listen to the reference.</p>
+              ) : reference && referenceHere ? (
                 <>
                   <p className="muted small">
                     Listen before or between attempts. Pause the reference while you recite, so the microphone hears only
@@ -394,6 +431,8 @@ export default function App() {
                   </p>
                   <ReferencePlayer choice={reference} compact />
                 </>
+              ) : referenceId ? (
+                <ReferenceAyah key={qari+referenceId} id={referenceId} qari={qari}/>
               ) : reference ? (
                 <p className="muted small">
                   Your reference is {reference.recording.reciter_english_name}, {reference.surahLabel}, which is not in
@@ -406,10 +445,16 @@ export default function App() {
                 </p>
               )}
             </section>
-            <ActivityLog snapshot={snapshot} wordText={wordText} onShowWord={showWord} />
+
           </section>
-          <section className="reader-slot" hidden={!readerVisible} aria-label="Quran text">
+          <section className={route==="live" && passageId && !pickerOpen ? "reader-slot passage-open" : "reader-slot"} hidden={!readerVisible} aria-label="Quran text">
             <div className="reader-toolbar" role="toolbar" aria-label="Reader tools">
+              {route==="live" && passageId && (
+                <button className="btn btn-small" type="button" aria-expanded={pickerOpen}
+                  onClick={()=>setPickerOpen(current=>!current)}>
+                  {pickerOpen ? "Back to passage" : "Change passage"}
+                </button>
+              )}
               <div className="toolbar-group" role="group" aria-label="Text size">
                 <button type="button" className="icon-btn" onClick={() => setSize(sizeIndex - 1)} disabled={sizeIndex <= 0} aria-label="Smaller text">
                   A−
@@ -458,7 +503,12 @@ export default function App() {
                 </p>
               ) : null}
             </div>
-            <p className="reader-tip">Tip: click any word to see its reference and any marks from this session.</p>
+            {passageId && route === "reader" ? <div className="study-row reader-actions">
+              <a href={"#/library/"+requestedRef}>Listen</a>
+              <a href={"#/memorize/"+requestedRef}>Memorize</a>
+              {recitable ? <a href="#/live">Recite aloud</a> : null}
+              <span className="muted small">Select a word to practise its ayah.</span>
+            </div> : null}
             <div className="reader-click" onClick={onReaderClick}>
               <QuranReader
                 onPassageChange={setPassageId}
@@ -470,6 +520,10 @@ export default function App() {
             {selected ? (
               <>
                 <style>{`.passage [data-word-id="${selected.wordId}"]{outline:2px solid var(--gold);outline-offset:3px;border-radius:4px}`}</style>
+                <div className="study-row reader-actions">
+                  <a href={"#/library/"+selected.wordId.split(":").slice(0,2).join(":")}>Listen to this ayah</a>
+                  <a href={"#/memorize/"+selected.wordId.split(":").slice(0,2).join(":")}>Memorize this ayah</a>
+                </div>
                 <WordInspector
                   word={selected}
                   marks={selectedMarks}
