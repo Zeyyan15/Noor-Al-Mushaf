@@ -69,6 +69,14 @@ test("the activity log shows server answers with the word text read from the pag
   assert.match(html, /not pronunciation or Tajweed judgements/);
 });
 
+test("the level card shows the raw letters the model heard, labelled as unchecked", () => {
+  const none = renderToStaticMarkup(<InputLevel snapshot={initialSnapshot} />);
+  assert.doesNotMatch(none, /Model heard/);
+  const html = renderToStaticMarkup(<InputLevel snapshot={{ ...initialSnapshot, heard: "abc def" }} />);
+  assert.match(html, /Model heard \(raw letters, not checked\)/);
+  assert.match(html, /abc def/);
+});
+
 test("level and stages say plainly when the microphone is off or nothing is confirmed", () => {
   assert.match(renderToStaticMarkup(<InputLevel snapshot={initialSnapshot} />), /microphone off/);
   const stages = renderToStaticMarkup(<PipelineStages snapshot={initialSnapshot} />);

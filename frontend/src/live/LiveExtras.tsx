@@ -37,6 +37,14 @@ export function InputLevel({ snapshot }: { snapshot: RecitationSnapshot }) {
         <span style={{ width: `${levelPercent(db)}%` }} />
       </div>
       {quiet ? <p className="input-level-hint">Very quiet. Move closer to the microphone or speak a little louder.</p> : null}
+      {snapshot.heard ? (
+        <p className="input-level-heard">
+          <span className="muted small">Model heard (raw letters, not checked): </span>
+          <span lang="ar" dir="rtl" className="activity-ar">
+            {snapshot.heard}
+          </span>
+        </p>
+      ) : null}
       <p className="input-level-time">Recorded: {formatDuration(snapshot.stats.audioSeconds)} (updated every 0.5 s)</p>
     </div>
   );
